@@ -2,3 +2,5 @@
 data/profile.md
 .env
 __pycache__/
+data/profile.json
+data/applications/

@@ -10,6 +10,13 @@ from fastapi.templating import Jinja2Templates
 from app.config import settings
 from app.llm import LLMError
 from app.pdf import PDFError, compile_resume_pdf
+from app.store import (
+    list_applications,
+    load_profile,
+    save_application,
+    save_profile,
+    valid_app_id,
+)
 from app.tailor import generate_cover_letter, generate_resume, load_sources, save_outputs
 
 
@@ -37,7 +44,7 @@ async def index(request: Request) -> HTMLResponse:
         "index.html",
         {
             "provider": provider,
-            "asset_version": int((APP_DIR / "static" / "styles.css").stat().st_mtime),
+            "asset_version": _asset_version(),
             "model": (
                 settings.openai_model
                 if provider == "openai"
@@ -51,27 +58,75 @@ async def index(request: Request) -> HTMLResponse:
     )
 
 
+def _asset_version() -> int:
+    return int((APP_DIR / "static" / "styles.css").stat().st_mtime)
+
+
 @app.get("/profile", response_class=HTMLResponse)
 async def profile_page(request: Request) -> HTMLResponse:
-    path = settings.profile_path
-    text = path.read_text(encoding="utf-8") if path.exists() else ""
     return templates.TemplateResponse(
         request,
         "profile.html",
-        {
-            "profile": text,
-            "asset_version": int((APP_DIR / "static" / "styles.css").stat().st_mtime),
-        },
+        {"profile": load_profile(settings), "asset_version": _asset_version()},
     )
 
 
 @app.post("/api/profile")
-async def api_save_profile(content: str = Form("")) -> JSONResponse:
-    """Save free-form notes about the person to data/profile.md."""
-    settings.data_dir.mkdir(parents=True, exist_ok=True)
-    text = content.strip()
-    settings.profile_path.write_text(text + "\n" if text else "", encoding="utf-8")
-    return JSONResponse({"ok": True})
+async def api_save_profile(request: Request) -> JSONResponse:
+    """Save the structured profile (JSON body) to data/profile.json."""
+    try:
+        raw = await request.json()
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail="Invalid JSON") from exc
+    return JSONResponse({"ok": True, "profile": save_profile(settings, raw)})
+
+
+@app.get("/applications", response_class=HTMLResponse)
+async def applications_page(request: Request) -> HTMLResponse:
+    return templates.TemplateResponse(
+        request,
+        "applications.html",
+        {"apps": list_applications(settings), "asset_version": _asset_version()},
+    )
+
+
+@app.post("/api/applications")
+async def api_save_application(
+    job_description: str = Form(...),
+    company: str = Form(""),
+    role: str = Form(""),
+    url: str = Form(""),
+    files: str = Form(""),
+) -> JSONResponse:
+    """Record an application: job link/details plus copies of the exact files used."""
+    if not (company.strip() or role.strip() or url.strip()):
+        raise HTTPException(status_code=400, detail="Add a company, role, or job link.")
+    names = [n.strip() for n in files.split(",") if n.strip()]
+    meta = save_application(
+        settings,
+        company=company,
+        role=role,
+        url=url,
+        job_description=job_description,
+        output_files=names,
+    )
+    return JSONResponse({"ok": True, "application": meta})
+
+
+@app.get("/applications/{app_id}/{filename}")
+async def application_file(app_id: str, filename: str) -> FileResponse:
+    safe = Path(filename).name
+    if not valid_app_id(app_id) or safe != filename or ".." in filename:
+        raise HTTPException(status_code=400, detail="Invalid path")
+    path = settings.applications_dir / app_id / safe
+    if not path.is_file():
+        raise HTTPException(status_code=404, detail="File not found")
+    inline = safe.endswith(".pdf") or safe.endswith(".txt")
+    return FileResponse(
+        path,
+        filename=safe,
+        content_disposition_type="inline" if inline else "attachment",
+    )
 
 
 @app.post("/api/cover")
