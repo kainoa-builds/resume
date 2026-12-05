@@ -79,14 +79,29 @@ def _set(status_: str, detail: str = "") -> None:
 # ------------------------------------------------------------------ HTTP
 
 
+def _clean(value: str) -> str:
+    return (value or "").strip().strip('"').strip("'").strip()
+
+
+def base_url(settings: Settings) -> str:
+    """Accept the URL however it was copied: with /rest/v1, a trailing slash, etc."""
+    url = _clean(settings.supabase_url).rstrip("/")
+    for suffix in ("/rest/v1", "/storage/v1", "/auth/v1"):
+        if url.endswith(suffix):
+            url = url[: -len(suffix)]
+    if url and not url.startswith(("http://", "https://")):
+        url = "https://" + url
+    return url
+
+
 def _client(settings: Settings) -> httpx.Client:
-    key = settings.supabase_secret_key or ""
+    key = _clean(settings.supabase_secret_key)
     headers = {"apikey": key}
     # Older "service_role" keys are JWTs and also want the Authorization header.
     if key.startswith("eyJ"):
         headers["Authorization"] = f"Bearer {key}"
     return httpx.Client(
-        base_url=settings.supabase_url.rstrip("/"), headers=headers, timeout=20.0
+        base_url=base_url(settings), headers=headers, timeout=20.0
     )
 
 
@@ -97,6 +112,8 @@ def _check(res: httpx.Response, what: str) -> httpx.Response:
             raise CloudError(f"{what}: Supabase refused the key. Check SUPABASE_SECRET_KEY in .env.")
         if "tailor_docs" in body and ("does not exist" in body or "schema cache" in body):
             raise CloudError("setup")
+        if "PGRST125" in body:
+            raise CloudError(f"{what}: wrong address. SUPABASE_URL should look like https://xxxx.supabase.co with nothing after it.")
         raise CloudError(f"{what}: Supabase said {res.status_code}: {body}")
     return res
 
@@ -234,8 +251,11 @@ def _run(settings: Settings, what: str, fn) -> None:
         _set("setup" if msg == "setup" else "error", "" if msg == "setup" else msg)
         log.warning("cloud %s failed: %s", what, exc)
     except httpx.HTTPError as exc:
-        _set("error", f"Couldn't reach Supabase ({exc.__class__.__name__}).")
+        _set("error", f"Couldn't reach Supabase at {base_url(settings)} ({exc.__class__.__name__}). Check SUPABASE_URL in .env.")
         log.warning("cloud %s failed: %s", what, exc)
+    except Exception as exc:  # noqa: BLE001 — never leave the status stuck on "syncing"
+        _set("error", f"{what} failed: {exc}")
+        log.exception("cloud %s failed", what)
 
 
 # --------------------------------------------- write-through (called on save)
