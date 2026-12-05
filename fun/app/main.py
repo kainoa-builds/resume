@@ -13,6 +13,7 @@ from app import master as masters
 from app.config import settings
 from app import llm
 from app.llm import LLMError
+from app.pagefill import add_page_fill
 from app.pdf import PDFError, compile_resume_pdf
 from app.store import (
     delete_application,
@@ -25,7 +26,7 @@ from app.store import (
     save_profile,
     valid_app_id,
 )
-from app.tailor import generate_cover_letter, generate_resume, load_sources, save_outputs
+from app.tailor import _strip_fences, generate_cover_letter, generate_resume, load_sources, save_outputs
 
 
 def _safe_output_file(filename: str) -> Path:
@@ -361,7 +362,8 @@ async def api_generate(
     try:
         if want_resume:
             res = await generate_resume(settings, jd, sources)
-            resume_tex, made_by["resume"] = res.text, res.meta()
+            # Spread any spare room so the resume uses the whole page.
+            resume_tex, made_by["resume"] = add_page_fill(_strip_fences(res.text)), res.meta()
         if want_cover:
             cov = await generate_cover_letter(settings, jd, sources)
             cover_md, made_by["cover_letter"] = cov.text, cov.meta()

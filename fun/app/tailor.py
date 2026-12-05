@@ -84,6 +84,13 @@ HARD RULES FOR LATEX:
 - Keep the heading/contact block, Education, Projects and Skills exactly as filled
   in (you may drop a Projects or Skills line that doesn't help this job).
 - Emit tailored Experience using those macros only — do not invent a new layout.
+PAGE LENGTH:
+- The result must fill ONE full letter page (no more). Don't leave the bottom
+  of the page empty: if you have room, include more relevant true bullets from
+  the sources (or a Projects/Skills line) instead of cutting to a short list.
+  As a guide, a full page with this template holds about 18-22 bullets in total
+  across all roles (fewer if many run to 3 lines). Never go onto a second
+  page; small spacing differences are evened out automatically.
 - Use \\textbf{{...}} sparingly for emphasis, matching the template style.
 - Return ONLY a complete compilable .tex document. No markdown fences, no commentary.
 """.strip()
