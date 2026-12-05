@@ -997,3 +997,78 @@ pre {
     flex-basis: 100%;
   }
 }
+
+/* Tailor page: master resume panel (reuses the Profile role-card look) */
+.master-card {
+  margin-bottom: 1rem;
+}
+
+.master-card .master-edited {
+  margin-left: -0.4rem;
+}
+
+.master-note {
+  margin-bottom: 0.85rem;
+}
+
+.master-editor {
+  min-height: 420px;
+  margin-bottom: 0.75rem;
+}
+
+/* Top bar: cloud backup status (only shown when Supabase is set up) */
+.topbar-right {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.cloud-pill {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink-soft);
+  font: inherit;
+  font-size: 0.78rem;
+  padding: 0.25rem 0.65rem;
+  border-radius: 999px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.cloud-pill:hover {
+  border-color: var(--line-strong);
+  color: var(--ink);
+}
+
+.cloud-pill:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px var(--accent-ring);
+}
+
+.cloud-dot {
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: var(--ink-faint);
+}
+
+.cloud-pill[data-status="ok"] .cloud-dot { background: var(--ok); }
+.cloud-pill[data-status="syncing"] .cloud-dot { background: var(--accent); animation: cloud-pulse 1s ease-in-out infinite; }
+.cloud-pill[data-status="setup"] .cloud-dot { background: #b54708; }
+.cloud-pill[data-status="error"] .cloud-dot { background: var(--err); }
+
+@keyframes cloud-pulse { 50% { opacity: 0.3; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .cloud-pill[data-status="syncing"] .cloud-dot { animation: none; }
+}
+
+@media (max-width: 620px) {
+  .cloud-pill #cloud-label { display: none; }
+  .cloud-pill { border: 0; padding: 0.3rem; background: none; }
+  .topbar-right { gap: 0.25rem; }
+}

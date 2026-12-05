@@ -1,10 +1,60 @@
 <header class="topbar">
   <div class="topbar-inner">
     <a class="brand" href="/"><span class="brand-mark" aria-hidden="true">T</span>Tailor</a>
-    <nav class="nav" aria-label="Main">
-      <a class="nav-link" href="/"{% if active == "tailor" %} aria-current="page"{% endif %}>Tailor</a>
-      <a class="nav-link" href="/profile"{% if active == "profile" %} aria-current="page"{% endif %}>Profile</a>
-      <a class="nav-link" href="/applications"{% if active == "applications" %} aria-current="page"{% endif %}>Applications</a>
-    </nav>
+    <div class="topbar-right">
+      {% set cs = cloud_status() %}
+      {% if cs.status != "off" %}
+      <button type="button" class="cloud-pill" id="cloud-pill" data-status="{{ cs.status }}"
+        title="{{ cs.detail or 'Click to sync with Supabase now' }}">
+        <span class="cloud-dot" aria-hidden="true"></span><span id="cloud-label">
+          {%- if cs.status == "ok" %}Cloud backup on
+          {%- elif cs.status == "syncing" %}Syncing…
+          {%- elif cs.status == "setup" %}Cloud: finish setup
+          {%- else %}Cloud problem{% endif -%}
+        </span>
+      </button>
+      {% endif %}
+      <nav class="nav" aria-label="Main">
+        <a class="nav-link" href="/"{% if active == "tailor" %} aria-current="page"{% endif %}>Tailor</a>
+        <a class="nav-link" href="/profile"{% if active == "profile" %} aria-current="page"{% endif %}>Profile</a>
+        <a class="nav-link" href="/applications"{% if active == "applications" %} aria-current="page"{% endif %}>Applications</a>
+      </nav>
+    </div>
   </div>
 </header>
+{% if cs.status != "off" %}
+<script>
+  (() => {
+    const pill = document.getElementById("cloud-pill");
+    const label = document.getElementById("cloud-label");
+    const text = { ok: "Cloud backup on", syncing: "Syncing…", setup: "Cloud: finish setup", error: "Cloud problem" };
+    function show(s) {
+      pill.dataset.status = s.status;
+      label.textContent = text[s.status] || "Cloud problem";
+      pill.title = s.detail || (s.status === "setup"
+        ? "Run fun/supabase/setup.sql in the Supabase SQL Editor, then click here."
+        : "Click to sync with Supabase now");
+    }
+    pill.addEventListener("click", async () => {
+      show({ status: "syncing" });
+      try {
+        const res = await fetch("/api/cloud/sync", { method: "POST" });
+        const data = await res.json().catch(() => ({}));
+        show(res.ok ? data : { status: "error", detail: data.detail || res.statusText });
+        if (res.ok && data.downloaded) location.reload();
+      } catch (err) {
+        show({ status: "error", detail: String(err) });
+      }
+    });
+    // While the first sync after start-up runs, check back until it finishes.
+    async function poll() {
+      if (pill.dataset.status !== "syncing") return;
+      const res = await fetch("/health").catch(() => null);
+      const data = res && res.ok ? await res.json() : null;
+      if (data && data.cloud) show(data.cloud);
+      if (pill.dataset.status === "syncing") setTimeout(poll, 1500);
+    }
+    setTimeout(poll, 1500);
+  })();
+</script>
+{% endif %}

@@ -13,6 +13,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
+from app import cloud
 from app.config import Settings
 
 # ---------------------------------------------------------------- profile
@@ -68,6 +69,7 @@ def save_profile(settings: Settings, raw: Any) -> dict[str, Any]:
     settings.profile_json_path.write_text(
         json.dumps(profile, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
     )
+    cloud.in_background(settings, cloud.push_profile)
     return profile
 
 
@@ -141,6 +143,7 @@ def save_application(
     (folder / "application.json").write_text(
         json.dumps(meta, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
     )
+    cloud.in_background(settings, cloud.push_application, folder)
     return meta
 
 
@@ -177,4 +180,71 @@ def delete_application(settings: Settings, app_id: str) -> bool:
     if folder.parent != root or not folder.is_dir():
         return False
     shutil.rmtree(folder)
+    cloud.in_background(settings, cloud.remove_application, app_id)
     return True
+
+
+# ---------------------------------------------------------------- master resume
+
+
+def master_summary(text: str) -> dict[str, Any]:
+    """Short description of the experience bank for the Tailor page header."""
+    import yaml
+
+    try:
+        data = yaml.safe_load(text) or {}
+    except yaml.YAMLError:
+        return {"ok": False, "name": "", "roles": 0, "bullets": 0}
+    if not isinstance(data, dict):
+        return {"ok": False, "name": "", "roles": 0, "bullets": 0}
+    roles = [r for r in data.get("roles") or [] if isinstance(r, dict)]
+    bullets = sum(len(r.get("bullets") or []) for r in roles)
+    person = data.get("profile") if isinstance(data.get("profile"), dict) else {}
+    return {
+        "ok": True,
+        "name": _clean_str(person.get("name")),
+        "roles": len(roles),
+        "bullets": bullets,
+    }
+
+
+def load_master(settings: Settings) -> dict[str, Any]:
+    path = settings.experience_bank_path
+    text = path.read_text(encoding="utf-8") if path.exists() else ""
+    updated = (
+        datetime.fromtimestamp(path.stat().st_mtime, tz=timezone.utc).isoformat()
+        if path.exists()
+        else ""
+    )
+    return {"text": text, "updated": updated, **master_summary(text)}
+
+
+class MasterError(ValueError):
+    pass
+
+
+def save_master(settings: Settings, text: str) -> dict[str, Any]:
+    """Overwrite the experience bank after checking it is valid YAML with roles.
+
+    The previous version is kept as experience_bank.yaml.bak so one bad save
+    can be undone by hand.
+    """
+    import yaml
+
+    text = text.replace("\r\n", "\n")
+    if not text.endswith("\n"):
+        text += "\n"
+    try:
+        data = yaml.safe_load(text)
+    except yaml.YAMLError as exc:
+        mark = getattr(exc, "problem_mark", None)
+        where = f" (line {mark.line + 1})" if mark is not None else ""
+        raise MasterError(f"Not saved: the format is broken{where}. Check indentation.") from exc
+    if not isinstance(data, dict) or not isinstance(data.get("roles"), list):
+        raise MasterError("Not saved: the master resume needs a 'roles:' list.")
+    path = settings.experience_bank_path
+    if path.exists():
+        shutil.copyfile(path, path.with_name(path.name + ".bak"))
+    path.write_text(text, encoding="utf-8")
+    cloud.in_background(settings, cloud.push_text, "master_resume")
+    return load_master(settings)
