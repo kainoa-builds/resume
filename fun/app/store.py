@@ -158,6 +158,11 @@ def list_applications(settings: Settings) -> list[dict[str, Any]]:
         except json.JSONDecodeError:
             continue
         jd_path = folder / "job-description.txt"
+        files = meta.get("files") or []
+        pick = lambda pre, ext: next((f for f in files if f.startswith(pre) and f.endswith(ext)), "")
+        meta["resume_pdf"] = pick("resume-", ".pdf")
+        meta["resume_tex"] = pick("resume-", ".tex")
+        meta["cover"] = pick("cover-letter-", ".md")
         meta["job_description"] = jd_path.read_text(encoding="utf-8") if jd_path.exists() else ""
         apps.append(meta)
     return apps
