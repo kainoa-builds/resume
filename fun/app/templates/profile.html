@@ -7,15 +7,14 @@
   <link rel="stylesheet" href="/static/styles.css?v={{ asset_version }}" />
 </head>
 <body>
+  {% set active = "profile" %}{% include "_topbar.html" %}
   <main class="page">
-    <header class="top">
+    <header class="page-head">
       <h1 class="title">Profile</h1>
-      <nav class="nav"><a class="nav-link" href="/">Tailor</a><a class="nav-link" href="/applications">Applications</a></nav>
+      <p class="meta">Every tailoring run reads this along with your master resume. Only write true facts.</p>
     </header>
 
-    <p class="meta">Every tailoring run reads this along with your master resume. Only write true facts.</p>
-
-    <h2 class="section-title">Experience</h2>
+    <h2 class="section-title first">Experience</h2>
     <div id="roles"></div>
     <button type="button" class="secondary-btn" id="add-role">+ Add role</button>
 

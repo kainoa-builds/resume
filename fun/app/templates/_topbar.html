@@ -1,0 +1,10 @@
+<header class="topbar">
+  <div class="topbar-inner">
+    <a class="brand" href="/"><span class="brand-mark" aria-hidden="true">T</span>Tailor</a>
+    <nav class="nav" aria-label="Main">
+      <a class="nav-link" href="/"{% if active == "tailor" %} aria-current="page"{% endif %}>Tailor</a>
+      <a class="nav-link" href="/profile"{% if active == "profile" %} aria-current="page"{% endif %}>Profile</a>
+      <a class="nav-link" href="/applications"{% if active == "applications" %} aria-current="page"{% endif %}>Applications</a>
+    </nav>
+  </div>
+</header>
