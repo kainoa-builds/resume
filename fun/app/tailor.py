@@ -9,6 +9,7 @@ import yaml
 
 from app.config import Settings
 from app.llm import complete
+from app.store import load_profile, profile_to_markdown
 from app.mock_fill import build_mock_cover_letter, build_mock_resume
 
 HONESTY = """
@@ -35,9 +36,7 @@ def load_sources(settings: Settings) -> dict[str, str]:
     template = settings.resume_template_path.read_text(encoding="utf-8")
     # Validate YAML early so we fail clearly if the bank is broken.
     yaml.safe_load(bank)
-    profile = ""
-    if settings.profile_path.exists():
-        profile = settings.profile_path.read_text(encoding="utf-8").strip()
+    profile = profile_to_markdown(load_profile(settings))
     return {"bank": bank, "background": background, "template": template, "profile": profile}
 
 
@@ -46,7 +45,8 @@ def _profile_block(sources: dict[str, str]) -> str:
     if not profile:
         return ""
     return f"""
-## Profile notes (extra facts the person saved about themselves; same honesty rules)
+## Profile (roles and projects the person saved, with raw notes; same honesty rules.
+## Each "###" is a role, each "####" under it is a project within that role.)
 {profile}
 """
 

@@ -39,6 +39,16 @@ class Settings(BaseSettings):
         return self.data_dir / "profile.md"
 
     @property
+    def profile_json_path(self) -> Path:
+        # Structured profile (roles > projects + general notes). Git-ignored.
+        return self.data_dir / "profile.json"
+
+    @property
+    def applications_dir(self) -> Path:
+        # One folder per saved application (job link + exact files used). Git-ignored.
+        return self.data_dir / "applications"
+
+    @property
     def resume_template_path(self) -> Path:
         return self.data_dir / "resume_template.tex"
 

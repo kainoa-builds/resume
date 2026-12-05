@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Applications · Tailor</title>
+  <link rel="stylesheet" href="/static/styles.css?v={{ asset_version }}" />
+</head>
+<body>
+  <main class="page">
+    <header class="top">
+      <h1 class="title">Applications</h1>
+      <nav class="nav"><a class="nav-link" href="/">Tailor</a><a class="nav-link" href="/profile">Profile</a></nav>
+    </header>
+
+    {% if not apps %}
+      <p class="meta">Nothing saved yet. After you generate, use "Save application" under the results.</p>
+    {% endif %}
+
+    {% for a in apps %}
+      <details class="app-row">
+        <summary>
+          <span class="app-date">{{ a.applied_on }}</span>
+          <span class="app-name">{{ a.company or "—" }}{% if a.role %} · {{ a.role }}{% endif %}</span>
+        </summary>
+        <div class="app-body">
+          {% if a.url %}
+            <p><a href="{{ a.url }}" target="_blank" rel="noopener noreferrer">Job posting</a></p>
+          {% endif %}
+          <p class="app-files">
+            {% for f in a.files %}
+              <a class="dl" href="/applications/{{ a.id }}/{{ f }}" {% if not f.endswith('.pdf') %}download{% else %}target="_blank" rel="noopener"{% endif %}>{{ f }}</a>
+            {% else %}
+              <span class="meta">No files saved.</span>
+            {% endfor %}
+          </p>
+          <pre>{{ a.job_description }}</pre>
+        </div>
+      </details>
+    {% endfor %}
+  </main>
+</body>
+</html>

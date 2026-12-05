@@ -10,7 +10,7 @@
   <main class="page">
     <header class="top">
       <h1 class="title">Tailor</h1>
-      <a class="nav-link" href="/profile">Profile</a>
+      <nav class="nav"><a class="nav-link" href="/profile">Profile</a><a class="nav-link" href="/applications">Applications</a></nav>
     </header>
 
     <form id="tailor-form" class="compose" novalidate>
@@ -84,6 +84,19 @@
           </div>
         </article>
       </div>
+
+      <form class="apply-form" id="apply-form" novalidate>
+        <h3>Applied? Save it</h3>
+        <div class="apply-grid">
+          <input id="apply-company" placeholder="Company" aria-label="Company" />
+          <input id="apply-role" placeholder="Role" aria-label="Role" />
+          <input id="apply-url" placeholder="Job link" aria-label="Job link" type="url" />
+        </div>
+        <div class="tex-actions">
+          <button type="submit" class="secondary-btn" id="apply-btn">Save application</button>
+          <p class="meta" id="apply-status" role="status"></p>
+        </div>
+      </form>
     </section>
   </main>
 
@@ -236,6 +249,38 @@
       }
     });
 
+    const applyForm = document.getElementById("apply-form");
+    const applyBtn = document.getElementById("apply-btn");
+    const applyStatus = document.getElementById("apply-status");
+    let lastJobDescription = "";
+
+    applyForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      applyBtn.disabled = true;
+      applyStatus.className = "meta";
+      try {
+        // Keep the letter you actually send: save cover edits first.
+        await saveCover();
+        const files = [currentTexName, currentPdfName, currentCoverName].filter(Boolean);
+        const body = new FormData();
+        body.append("job_description", lastJobDescription);
+        body.append("company", document.getElementById("apply-company").value);
+        body.append("role", document.getElementById("apply-role").value);
+        body.append("url", document.getElementById("apply-url").value);
+        body.append("files", files.join(","));
+        const res = await fetch("/api/applications", { method: "POST", body });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.detail || res.statusText || "Save failed");
+        applyStatus.innerHTML = 'Saved. <a href="/applications">See applications</a>';
+        applyStatus.className = "meta ok-meta";
+      } catch (err) {
+        applyStatus.textContent = err.message || String(err);
+        applyStatus.className = "meta err-meta";
+      } finally {
+        applyBtn.disabled = false;
+      }
+    });
+
     tabPdf.addEventListener("click", () => showResumeMode("pdf"));
     tabTex.addEventListener("click", () => showResumeMode("tex"));
 
@@ -343,6 +388,10 @@
           coverPanel.hidden = true;
           currentCoverName = null;
         }
+
+        lastJobDescription = body.get("job_description");
+        applyForm.reset();
+        applyStatus.textContent = "";
 
         statusEl.textContent = "Done.";
         statusEl.className = "status ok";

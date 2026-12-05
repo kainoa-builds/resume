@@ -10,42 +10,130 @@
   <main class="page">
     <header class="top">
       <h1 class="title">Profile</h1>
-      <a class="nav-link" href="/">Back to Tailor</a>
+      <nav class="nav"><a class="nav-link" href="/">Tailor</a><a class="nav-link" href="/applications">Applications</a></nav>
     </header>
 
-    <form id="profile-form" class="compose" novalidate>
-      <textarea
-        id="profile"
-        name="content"
-        rows="24"
-        aria-label="Profile notes"
-        placeholder="Anything about you not in the master resume: projects, skills, certifications, volunteer work, numbers, links. Every tailoring run reads this. Only write true facts."
-      >{{ profile }}</textarea>
-      <div class="actions">
-        <button type="submit" id="save-btn">Save</button>
-        <p class="status" id="status" role="status" aria-live="polite"></p>
-      </div>
-    </form>
+    <p class="meta">Every tailoring run reads this along with your master resume. Only write true facts.</p>
+
+    <div id="roles"></div>
+    <button type="button" class="secondary-btn" id="add-role">+ Add role</button>
+
+    <h2 class="section-title">General notes</h2>
+    <textarea id="notes" rows="8" aria-label="General notes"
+      placeholder="Anything that doesn't belong to one role: skills, certifications, volunteer work, links"></textarea>
+
+    <div class="actions save-bar">
+      <button type="submit" id="save-btn">Save</button>
+      <p class="status" id="status" role="status" aria-live="polite"></p>
+    </div>
   </main>
 
-  <script>
-    const form = document.getElementById("profile-form");
-    const box = document.getElementById("profile");
-    const statusEl = document.getElementById("status");
-    const btn = document.getElementById("save-btn");
+  <template id="role-tpl">
+    <section class="role-card">
+      <div class="role-grid">
+        <input data-f="title" placeholder="Title (e.g. Product Manager)" aria-label="Title" />
+        <input data-f="company" placeholder="Company" aria-label="Company" />
+        <input data-f="start" placeholder="Start (e.g. Jun 2023)" aria-label="Start date" />
+        <input data-f="end" placeholder="End (or Present)" aria-label="End date" />
+        <input data-f="location" placeholder="Location (optional)" aria-label="Location" />
+      </div>
+      <div class="projects"></div>
+      <div class="role-actions">
+        <button type="button" class="secondary-btn add-project">+ Project</button>
+        <button type="button" class="link-btn remove-role">Remove role</button>
+      </div>
+    </section>
+  </template>
 
-    box.addEventListener("input", () => {
+  <template id="project-tpl">
+    <div class="project">
+      <div class="project-head">
+        <input data-f="name" placeholder="Project (e.g. SEAS)" aria-label="Project name" />
+        <button type="button" class="link-btn remove-project">Remove</button>
+      </div>
+      <textarea data-f="details" rows="6" aria-label="Project details"
+        placeholder="Dump everything you did on this: what, how, tools, results, numbers"></textarea>
+    </div>
+  </template>
+
+  <script>
+    const initial = {{ profile | tojson }};
+    const rolesEl = document.getElementById("roles");
+    const notesEl = document.getElementById("notes");
+    const statusEl = document.getElementById("status");
+    const saveBtn = document.getElementById("save-btn");
+    const roleTpl = document.getElementById("role-tpl");
+    const projectTpl = document.getElementById("project-tpl");
+
+    function markDirty() {
       statusEl.textContent = "Unsaved changes";
       statusEl.className = "status";
-    });
+    }
 
-    form.addEventListener("submit", async (e) => {
-      e.preventDefault();
-      btn.disabled = true;
-      const body = new FormData();
-      body.append("content", box.value);
+    function addProject(roleEl, p = {}) {
+      const node = projectTpl.content.firstElementChild.cloneNode(true);
+      node.querySelector('[data-f="name"]').value = p.name || "";
+      node.querySelector('[data-f="details"]').value = p.details || "";
+      node.querySelector(".remove-project").addEventListener("click", () => {
+        node.remove();
+        markDirty();
+      });
+      roleEl.querySelector(".projects").appendChild(node);
+      return node;
+    }
+
+    function addRole(r = {}) {
+      const node = roleTpl.content.firstElementChild.cloneNode(true);
+      for (const f of ["title", "company", "start", "end", "location"]) {
+        node.querySelector(`[data-f="${f}"]`).value = r[f] || "";
+      }
+      (r.projects || []).forEach((p) => addProject(node, p));
+      node.querySelector(".add-project").addEventListener("click", () => {
+        addProject(node).querySelector("input").focus();
+        markDirty();
+      });
+      node.querySelector(".remove-role").addEventListener("click", () => {
+        node.remove();
+        markDirty();
+      });
+      rolesEl.appendChild(node);
+      return node;
+    }
+
+    function collect() {
+      const roles = [...rolesEl.querySelectorAll(".role-card")].map((card) => {
+        const role = {};
+        for (const f of ["title", "company", "start", "end", "location"]) {
+          role[f] = card.querySelector(`.role-grid [data-f="${f}"]`).value;
+        }
+        role.projects = [...card.querySelectorAll(".project")].map((p) => ({
+          name: p.querySelector('[data-f="name"]').value,
+          details: p.querySelector('[data-f="details"]').value,
+        }));
+        return role;
+      });
+      return { roles, notes: notesEl.value };
+    }
+
+    initial.roles.forEach((r) => addRole(r));
+    notesEl.value = initial.notes || "";
+
+    document.getElementById("add-role").addEventListener("click", () => {
+      const node = addRole({});
+      addProject(node);
+      node.querySelector("input").focus();
+      markDirty();
+    });
+    document.querySelector(".page").addEventListener("input", markDirty);
+
+    saveBtn.addEventListener("click", async () => {
+      saveBtn.disabled = true;
       try {
-        const res = await fetch("/api/profile", { method: "POST", body });
+        const res = await fetch("/api/profile", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(collect()),
+        });
         const data = await res.json().catch(() => ({}));
         if (!res.ok) throw new Error(data.detail || res.statusText || "Save failed");
         statusEl.textContent = "Saved.";
@@ -54,8 +142,12 @@
         statusEl.textContent = err.message || String(err);
         statusEl.className = "status err";
       } finally {
-        btn.disabled = false;
+        saveBtn.disabled = false;
       }
+    });
+
+    window.addEventListener("beforeunload", (e) => {
+      if (statusEl.textContent === "Unsaved changes") e.preventDefault();
     });
   </script>
 </body>

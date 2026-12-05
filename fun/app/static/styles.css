@@ -402,3 +402,154 @@ pre {
   min-height: 360px;
   font-size: 0.95rem;
 }
+
+.nav {
+  display: flex;
+  gap: 1.25rem;
+}
+
+input:not([type="checkbox"]) {
+  width: 100%;
+  padding: 0.55rem 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.55);
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.95rem;
+}
+
+input:not([type="checkbox"]):focus {
+  outline: none;
+  border-color: var(--accent);
+  background: rgba(255, 255, 255, 0.85);
+  box-shadow: 0 0 0 3px rgba(15, 107, 92, 0.15);
+}
+
+.section-title {
+  font-family: var(--font-display);
+  font-size: 1.1rem;
+  color: var(--accent-deep);
+  margin: 2rem 0 0.75rem;
+}
+
+.role-card {
+  border: 1px solid var(--line);
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.3);
+  padding: 1rem;
+  margin: 1rem 0;
+}
+
+.role-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.6rem;
+}
+
+.role-grid [data-f="location"] {
+  grid-column: 1 / -1;
+}
+
+.project {
+  border-left: 3px solid var(--paper-deep);
+  padding-left: 0.85rem;
+  margin-top: 1rem;
+}
+
+.project-head {
+  display: flex;
+  gap: 0.75rem;
+  align-items: center;
+  margin-bottom: 0.5rem;
+}
+
+.project-head input {
+  font-weight: 600;
+}
+
+.project textarea {
+  min-height: 140px;
+  font-size: 0.95rem;
+}
+
+.role-actions {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 1rem;
+}
+
+.link-btn {
+  appearance: none;
+  border: 0;
+  background: none;
+  color: var(--err);
+  font: inherit;
+  font-size: 0.85rem;
+  cursor: pointer;
+  white-space: nowrap;
+  padding: 0.25rem;
+}
+
+.save-bar {
+  margin-top: 1rem;
+}
+
+.apply-form {
+  margin-top: 1.5rem;
+  border-top: 1px solid var(--line);
+  padding-top: 1rem;
+}
+
+.apply-form h3 {
+  margin: 0 0 0.75rem;
+  font-size: 1rem;
+}
+
+.apply-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr 2fr;
+  gap: 0.6rem;
+}
+
+.app-row {
+  border-bottom: 1px solid var(--line);
+  padding: 0.75rem 0;
+}
+
+.app-row summary {
+  cursor: pointer;
+  display: flex;
+  gap: 1rem;
+}
+
+.app-date {
+  color: var(--ink-soft);
+  font-variant-numeric: tabular-nums;
+}
+
+.app-name {
+  font-weight: 600;
+}
+
+.app-body {
+  padding: 0.75rem 0 0.25rem;
+}
+
+.app-files {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+@media (max-width: 620px) {
+  .role-grid,
+  .apply-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.app-body a {
+  color: var(--accent-deep);
+}
