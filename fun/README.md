@@ -224,6 +224,36 @@ click the cloud button. The free plan has no automatic backups, so your computer
 
 ---
 
+## Matches (jobs from LinkedIn alerts)
+
+The **Matches** page collects jobs from your LinkedIn job alert emails, so you can
+tailor and track them in one place. You still apply yourself; nothing is sent anywhere.
+
+How it works:
+1. A Gmail filter puts LinkedIn alerts under a label (default **Job Alerts**).
+2. Every `MATCHES_CHECK_HOURS` (default 6) while the app runs, or when you press
+   **Check now**, Tailor reads that label over IMAP (read-only) and pulls out each
+   job's title, company and location. LinkedIn itself is never scraped.
+3. For each new job it looks for the same job on the company's own careers site via
+   the free public job lists of Greenhouse, Lever and Ashby, and saves the full
+   description. If it can't find it (Workday or custom sites), the match says
+   **Needs description** and you paste it in.
+4. **Tailor** opens the Tailor page with the description and the application form
+   filled in. Generating marks the match *Tailored*; saving the application marks it
+   *Applied*. AI is only used when you press Generate.
+
+Setup (in `fun/.env`, never in chat or git):
+
+```
+GMAIL_ADDRESS=you@gmail.com
+GMAIL_APP_PASSWORD=xxxx xxxx xxxx xxxx   # Google account > Security > App passwords (needs 2-Step Verification)
+GMAIL_LABEL=Job Alerts                   # optional, exact label name
+MATCHES_CHECK_HOURS=6                    # optional, 0 = only when you press Check now
+```
+
+Matches are saved in `data/matches.json` (git-ignored) and copied to Supabase when cloud
+backup is on. Tests: `cd fun && python -m pytest -q`.
+
 ## Health check
 
 ```bash

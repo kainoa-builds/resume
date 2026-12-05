@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Matches · Tailor</title>
+  <link rel="stylesheet" href="/static/styles.css?v={{ asset_version }}" />
+</head>
+<body>
+  {% set active = "matches" %}{% include "_topbar.html" %}
+  <main class="page">
+    <header class="page-head page-head-row">
+      <div>
+        <h1 class="title">Matches</h1>
+        <p class="meta" id="check-meta" data-last="{{ info.last_check }}">
+          {%- if info.gmail_ready -%}
+            Jobs from your “{{ info.label }}” emails.
+            <span id="last-checked">{% if info.last_check %}Last checked {{ info.last_check }}.{% else %}Not checked yet.{% endif %}</span>
+          {%- else -%}
+            Gmail isn’t connected yet. You can still add jobs by hand below.
+          {%- endif -%}
+        </p>
+      </div>
+      {% if info.gmail_ready %}
+        <button type="button" class="secondary-btn" id="check-btn"{% if info.checking %} disabled{% endif %}>
+          {% if info.checking %}Checking…{% else %}Check now{% endif %}
+        </button>
+      {% endif %}
+    </header>
+
+    {% if info.last_result and not info.last_result.ok %}
+      <p class="status err match-banner">{{ info.last_result.message }}</p>
+    {% endif %}
+
+    {% if not info.gmail_ready %}
+      <section class="card setup-card">
+        <h2 class="section-title first">Connect your LinkedIn job alerts</h2>
+        <ol class="setup-steps">
+          <li>In Gmail, open a LinkedIn job alert email, click <strong>⋮ → Filter messages like these</strong>,
+            and use <strong>From: jobalerts-noreply@linkedin.com</strong>. Choose <strong>Skip the inbox</strong> and
+            <strong>Apply the label → New label “Job Alerts”</strong>. Tick “Also apply to matching conversations”.</li>
+          <li>Turn on 2-Step Verification for your Google account if it isn’t on, then go to
+            <a href="https://myaccount.google.com/apppasswords" target="_blank" rel="noopener noreferrer">myaccount.google.com/apppasswords</a>
+            and create an app password called “Tailor”. Google shows 16 letters once.</li>
+          <li>Add these lines to <code>fun/.env</code> on your Mac (never paste the password in chat):
+            <pre class="code-block">GMAIL_ADDRESS=you@gmail.com
+GMAIL_APP_PASSWORD=the 16 letters
+GMAIL_LABEL=Job Alerts</pre></li>
+          <li>Restart: <code>cd ~/resume/fun &amp;&amp; docker compose up -d</code>.
+            {% if info.every_hours > 0 %}Tailor then checks every {{ info.every_hours | round(1) | string | replace(".0", "") }} hours while it’s running, and you{% else %}You{% endif %}
+            can press Check now any time.</li>
+        </ol>
+        <p class="meta">Tailor only reads that one label. It never deletes or changes your email.</p>
+      </section>
+    {% endif %}
+
+    <div class="match-tabs" role="tablist" aria-label="Filter matches">
+      {% for key, label in [("new", "New"), ("tailored", "Tailored"), ("applied", "Applied"), ("dismissed", "Dismissed"), ("all", "All")] %}
+        <button type="button" class="match-tab" role="tab" data-filter="{{ key }}" aria-selected="false">
+          {{ label }}<span class="tab-count">{{ items | length if key == "all" else info.counts[key] }}</span>
+        </button>
+      {% endfor %}
+    </div>
+
+    <ul class="match-list" id="match-list">
+      {% for m in items %}
+        <li class="match card" data-id="{{ m.id }}" data-status="{{ m.status }}" data-desc="{{ m.desc_status }}">
+          <div class="match-main">
+            <div class="match-text">
+              <h2 class="match-title">{{ m.title }}</h2>
+              <p class="match-sub">{{ m.company }}{% if m.location %} · {{ m.location }}{% endif %}</p>
+              <p class="match-chips">
+                {% if m.desc_status == "found" %}
+                  <span class="chip chip-ok" title="Matched “{{ m.found_title }}”">Description from {{ m.company }}’s site</span>
+                {% elif m.desc_status == "pasted" %}
+                  <span class="chip chip-ok">Description pasted</span>
+                {% else %}
+                  <span class="chip chip-warn">Needs description</span>
+                {% endif %}
+                {% if m.status != "new" %}<span class="chip chip-status">{{ m.status | capitalize }}</span>{% endif %}
+                {% if m.alert_date %}<span class="chip">Alert {{ m.alert_date }}</span>{% endif %}
+              </p>
+              <p class="match-links">
+                {% if m.job_url %}<a href="{{ m.job_url }}" target="_blank" rel="noopener noreferrer">Company posting</a>{% endif %}
+                {% if m.linkedin_url %}<a href="{{ m.linkedin_url }}" target="_blank" rel="noopener noreferrer">LinkedIn</a>{% endif %}
+                {% if m.application_id %}<a href="/applications">In applications</a>{% endif %}
+              </p>
+            </div>
+            <div class="match-actions">
+              {% if m.desc_status == "missing" %}
+                <button type="button" class="primary-btn act-paste">Paste description</button>
+              {% else %}
+                <a class="primary-btn" href="/?match={{ m.id | urlencode }}">{% if m.status == "new" %}Tailor{% else %}Open in Tailor{% endif %}</a>
+              {% endif %}
+              {% if m.status == "dismissed" %}
+                <button type="button" class="secondary-btn act-status" data-to="new">Restore</button>
+              {% elif m.status != "applied" %}
+                <button type="button" class="secondary-btn act-status" data-to="dismissed">Dismiss</button>
+              {% endif %}
+            </div>
+          </div>
+
+          {% if m.desc_status == "missing" %}
+            <div class="paste-box" hidden>
+              <p class="meta">Couldn’t find this job on {{ m.company }}’s careers site
+                (it may use Workday or its own site). Open the {% if m.linkedin_url %}LinkedIn{% else %}job{% endif %} post, copy the
+                description, and paste it here.
+                <button type="button" class="link-btn link-plain act-lookup">Try the company site again</button></p>
+              <textarea rows="8" class="paste-text" aria-label="Job description for {{ m.title }}"
+                placeholder="Paste the job description"></textarea>
+              <div class="paste-actions">
+                <button type="button" class="primary-btn act-save-desc">Save and tailor</button>
+              </div>
+            </div>
+          {% elif m.description %}
+            <details class="match-desc">
+              <summary>Job description</summary>
+              <div class="match-desc-text">{{ m.description }}</div>
+            </details>
+          {% endif %}
+        </li>
+      {% endfor %}
+    </ul>
+    <p class="empty-note card" id="empty-note" hidden></p>
+
+    <details class="card add-job">
+      <summary>Add a job by hand</summary>
+      <form id="add-form" class="add-form" novalidate>
+        <input name="company" placeholder="Company" aria-label="Company" required />
+        <input name="title" placeholder="Job title" aria-label="Job title" required />
+        <input name="url" placeholder="Job link (optional)" aria-label="Job link" />
+        <button type="submit" class="primary-btn" id="add-btn">Find it</button>
+      </form>
+      <p class="meta">Tailor looks for the job on the company’s own careers site (Greenhouse, Lever or Ashby).</p>
+    </details>
+
+    <p class="status" id="status" role="status" aria-live="polite"></p>
+  </main>
+
+  <script>
+    const statusEl = document.getElementById("status");
+    const list = document.getElementById("match-list");
+    const emptyNote = document.getElementById("empty-note");
+    const tabs = [...document.querySelectorAll(".match-tab")];
+
+    function say(text, ok = true) {
+      statusEl.textContent = text;
+      statusEl.className = "status " + (ok ? "ok" : "err");
+    }
+
+    function when(iso) {
+      if (!iso) return "";
+      const d = new Date(iso);
+      return isNaN(d) ? iso : d.toLocaleString([], { weekday: "short", hour: "numeric", minute: "2-digit" });
+    }
+    const last = document.getElementById("last-checked");
+    const lastIso = document.getElementById("check-meta").dataset.last;
+    if (last && lastIso) last.textContent = `Last checked ${when(lastIso)}.`;
+
+    const emptyText = {
+      new: "No new matches. New jobs from your alerts show up here.",
+      tailored: "Nothing tailored yet. Press Tailor on a new match.",
+      applied: "Nothing applied yet. Save an application from the Tailor page and it moves here.",
+      dismissed: "Nothing dismissed.",
+      all: "No matches yet.",
+    };
+
+    function applyFilter(filter) {
+      let shown = 0;
+      for (const li of list.children) {
+        const match = filter === "all" || li.dataset.status === filter;
+        li.hidden = !match;
+        if (match) shown++;
+      }
+      for (const t of tabs) t.setAttribute("aria-selected", String(t.dataset.filter === filter));
+      emptyNote.hidden = shown > 0;
+      emptyNote.textContent = emptyText[filter];
+      history.replaceState(null, "", filter === "new" ? location.pathname : `#${filter}`);
+    }
+    tabs.forEach((t) => t.addEventListener("click", () => applyFilter(t.dataset.filter)));
+    const startTab = location.hash.slice(1);
+    applyFilter(startTab in emptyText ? startTab : "new");
+
+    async function post(url, fields = {}) {
+      const body = new FormData();
+      for (const [k, v] of Object.entries(fields)) body.append(k, v);
+      const res = await fetch(url, { method: "POST", body });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.detail || res.statusText || "Something went wrong");
+      return data;
+    }
+
+    list.addEventListener("click", async (e) => {
+      const li = e.target.closest(".match");
+      if (!li) return;
+      const id = encodeURIComponent(li.dataset.id);
+      const btn = e.target.closest("button");
+      if (!btn) return;
+      if (btn.classList.contains("act-paste")) {
+        const box = li.querySelector(".paste-box");
+        box.hidden = !box.hidden;
+        if (!box.hidden) box.querySelector("textarea").focus();
+        return;
+      }
+      btn.disabled = true;
+      try {
+        if (btn.classList.contains("act-status")) {
+          await post(`/api/matches/${id}`, { status: btn.dataset.to });
+          location.reload();
+        } else if (btn.classList.contains("act-lookup")) {
+          btn.textContent = "Looking…";
+          const data = await post(`/api/matches/${id}/lookup`);
+          if (data.match && data.match.desc_status === "found") location.reload();
+          else { btn.textContent = "Still not found"; say("Not on Greenhouse, Lever or Ashby. Paste it instead.", false); }
+        } else if (btn.classList.contains("act-save-desc")) {
+          const text = li.querySelector(".paste-text").value.trim();
+          if (text.length < 40) throw new Error("Paste the full job description first.");
+          await post(`/api/matches/${id}`, { description: text });
+          location.href = `/?match=${id}`;
+        }
+      } catch (err) {
+        say(err.message || String(err), false);
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    const checkBtn = document.getElementById("check-btn");
+    checkBtn?.addEventListener("click", async () => {
+      checkBtn.disabled = true;
+      checkBtn.textContent = "Checking…";
+      say("Reading your alert emails and looking up each job. This can take a minute.");
+      try {
+        const data = await post("/api/matches/check");
+        say(data.message, data.ok);
+        if (data.added) setTimeout(() => location.reload(), 900);
+      } catch (err) {
+        say(err.message || String(err), false);
+      } finally {
+        checkBtn.disabled = false;
+        checkBtn.textContent = "Check now";
+      }
+    });
+
+    const addForm = document.getElementById("add-form");
+    addForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const btn = document.getElementById("add-btn");
+      const f = new FormData(addForm);
+      if (!f.get("company").trim() || !f.get("title").trim()) return say("Add both the company and the job title.", false);
+      btn.disabled = true;
+      btn.textContent = "Looking…";
+      try {
+        const data = await post("/api/matches", Object.fromEntries(f));
+        say(data.match.desc_status === "found"
+          ? "Found it on the company site."
+          : "Added. Couldn’t find it on the company site, so paste the description.", data.match.desc_status === "found");
+        setTimeout(() => location.reload(), 900);
+      } catch (err) {
+        say(err.message || String(err), false);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Find it";
+      }
+    });
+  </script>
+</body>
+</html>

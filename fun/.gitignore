@@ -11,3 +11,4 @@ data/trash/
 data/master_versions.json
 data/master_draft.json
 data/output/master-preview-*
+data/matches.json

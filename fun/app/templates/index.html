@@ -102,6 +102,8 @@
       </div>
     </details>
 
+    <p class="match-note" id="match-note" hidden></p>
+
     <form id="tailor-form" class="compose card" novalidate>
       <textarea
         id="job_description"
@@ -839,6 +841,39 @@
     const applyStatus = document.getElementById("apply-status");
     let lastJobDescription = "";
 
+    // Opened from the Matches page (/?match=<id>): fill in the job for you.
+    let matchInfo = null;
+    function fillApplyFromMatch() {
+      if (!matchInfo) return;
+      document.getElementById("apply-company").value = matchInfo.company || "";
+      document.getElementById("apply-role").value = matchInfo.title || "";
+      document.getElementById("apply-url").value = matchInfo.job_url || matchInfo.linkedin_url || "";
+    }
+    (async () => {
+      const id = new URLSearchParams(location.search).get("match");
+      if (!id) return;
+      const note = document.getElementById("match-note");
+      try {
+        const res = await fetch(`/api/matches/${encodeURIComponent(id)}`);
+        if (!res.ok) throw new Error();
+        matchInfo = await res.json();
+      } catch {
+        note.textContent = "That match couldn't be found. Paste the job description instead.";
+        note.hidden = false;
+        return;
+      }
+      const jd = document.getElementById("job_description");
+      if (!jd.value.trim()) jd.value = matchInfo.description || "";
+      fillApplyFromMatch();
+      note.replaceChildren(
+        "Tailoring for ",
+        Object.assign(document.createElement("strong"), { textContent: `${matchInfo.title} at ${matchInfo.company}` }),
+        ". Press Generate when ready. ",
+        Object.assign(document.createElement("a"), { href: "/matches", textContent: "Back to matches" }),
+      );
+      note.hidden = false;
+    })();
+
     applyForm.addEventListener("submit", async (e) => {
       e.preventDefault();
       applyBtn.disabled = true;
@@ -853,6 +888,7 @@
         body.append("role", document.getElementById("apply-role").value);
         body.append("url", document.getElementById("apply-url").value);
         body.append("files", files.join(","));
+        if (matchInfo) body.append("match_id", matchInfo.id);
         const res = await fetch("/api/applications", { method: "POST", body });
         const data = await res.json().catch(() => ({}));
         if (!res.ok) throw new Error(data.detail || res.statusText || "Save failed");
@@ -923,6 +959,7 @@
       body.append("job_description", document.getElementById("job_description").value);
       body.append("want_resume", document.getElementById("want_resume").checked ? "true" : "false");
       body.append("want_cover", document.getElementById("want_cover").checked ? "true" : "false");
+      if (matchInfo) body.append("match_id", matchInfo.id);
 
       try {
         const res = await fetch("/api/generate", { method: "POST", body });
@@ -997,6 +1034,7 @@
 
         lastJobDescription = body.get("job_description");
         applyForm.reset();
+        fillApplyFromMatch();
         applyStatus.textContent = "";
 
         const first = madeBy.resume || madeBy.cover_letter;
