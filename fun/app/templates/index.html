@@ -8,7 +8,10 @@
 </head>
 <body>
   <main class="page">
-    <h1 class="title">Tailor</h1>
+    <header class="top">
+      <h1 class="title">Tailor</h1>
+      <a class="nav-link" href="/profile">Profile</a>
+    </header>
 
     <form id="tailor-form" class="compose" novalidate>
       <textarea
@@ -74,7 +77,11 @@
             <h3>Cover letter</h3>
             <a class="dl" id="cover-dl" href="#" download>Download</a>
           </div>
-          <pre id="cover-out"></pre>
+          <textarea id="cover-out" class="cover-editor" rows="20" aria-label="Cover letter"></textarea>
+          <div class="tex-actions">
+            <button type="button" id="cover-save-btn" class="secondary-btn">Save edits</button>
+            <p class="meta" id="cover-status" role="status"></p>
+          </div>
         </article>
       </div>
     </section>
@@ -99,6 +106,13 @@
     const recompileBtn = document.getElementById("recompile-btn");
     const recompileStatus = document.getElementById("recompile-status");
 
+    const coverOut = document.getElementById("cover-out");
+    const coverDl = document.getElementById("cover-dl");
+    const coverSaveBtn = document.getElementById("cover-save-btn");
+    const coverStatus = document.getElementById("cover-status");
+
+    let currentCoverName = null;
+    let coverSaved = "";
     let currentTexName = null;
     let currentPdfName = null;
     let renderToken = 0;
@@ -175,6 +189,52 @@
         pdfLoading.textContent = "No PDF to preview.";
       }
     }
+
+    async function saveCover() {
+      if (!currentCoverName) return;
+      if (coverOut.value === coverSaved) return;
+      const body = new FormData();
+      body.append("filename", currentCoverName);
+      body.append("content", coverOut.value);
+      const res = await fetch("/api/cover", { method: "POST", body });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.detail || res.statusText || "Save failed");
+      coverSaved = coverOut.value;
+    }
+
+    coverOut.addEventListener("input", () => {
+      coverStatus.textContent = coverOut.value === coverSaved ? "" : "Unsaved edits";
+      coverStatus.className = "meta";
+    });
+
+    coverSaveBtn.addEventListener("click", async () => {
+      coverSaveBtn.disabled = true;
+      try {
+        await saveCover();
+        coverStatus.textContent = "Saved.";
+        coverStatus.className = "meta ok-meta";
+      } catch (err) {
+        coverStatus.textContent = err.message || String(err);
+        coverStatus.className = "meta err-meta";
+      } finally {
+        coverSaveBtn.disabled = false;
+      }
+    });
+
+    // Download always gets your latest edits: save first, then download.
+    coverDl.addEventListener("click", async (e) => {
+      if (coverOut.value === coverSaved) return;
+      e.preventDefault();
+      try {
+        await saveCover();
+        coverStatus.textContent = "Saved.";
+        coverStatus.className = "meta ok-meta";
+        coverDl.click();
+      } catch (err) {
+        coverStatus.textContent = err.message || String(err);
+        coverStatus.className = "meta err-meta";
+      }
+    });
 
     tabPdf.addEventListener("click", () => showResumeMode("pdf"));
     tabTex.addEventListener("click", () => showResumeMode("tex"));
@@ -272,13 +332,16 @@
 
         if (data.cover_letter) {
           coverPanel.hidden = false;
-          document.getElementById("cover-out").textContent = data.cover_letter;
+          coverOut.value = data.cover_letter;
+          coverSaved = data.cover_letter;
+          coverStatus.textContent = "";
           const name = (data.paths.cover_letter || "").split("/").pop();
-          const a = document.getElementById("cover-dl");
-          a.href = `/download/cover/${name}`;
-          a.download = name;
+          currentCoverName = name;
+          coverDl.href = `/download/cover/${name}`;
+          coverDl.download = name;
         } else {
           coverPanel.hidden = true;
+          currentCoverName = null;
         }
 
         statusEl.textContent = "Done.";

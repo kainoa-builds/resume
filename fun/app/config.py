@@ -33,6 +33,12 @@ class Settings(BaseSettings):
         return self.data_dir / "background.md"
 
     @property
+    def profile_path(self) -> Path:
+        # Personal notes saved from the Profile page. Lives in data/ (bind-mounted
+        # in Docker, so it survives rebuilds) and is git-ignored.
+        return self.data_dir / "profile.md"
+
+    @property
     def resume_template_path(self) -> Path:
         return self.data_dir / "resume_template.tex"
 
