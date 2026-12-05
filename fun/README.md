@@ -28,12 +28,6 @@ docker compose up --build
 
 Paste a JD and generate. The results panel **defaults to an embedded PDF preview** (rendered with PDF.js so it works in Cursor’s Simple Browser, not only Chrome’s native PDF iframe). Toggle to **LaTeX source** (editable) and use **Save & recompile PDF** after tweaks. **Download PDF** / **Open PDF** / **Download .tex** stay available. Files land under `data/output/` (`resume-*.tex`, `resume-*.pdf`, `cover-letter-*.md`).
 
-### Early interest validation
-
-The landing page includes a free-demo section with a fictional student example. Set
-`DEMO_BOOKING_URL` and `DEMO_VIDEO_URL` in `.env` to show links to your scheduling
-page and product video. The app does not collect sign-ups or store visitor analytics.
-
 This local prototype is not ready for public multi-user use: it uses one shared
 experience bank and output directory. Keep it private until user data is separated
 and deployment/privacy requirements are addressed.
