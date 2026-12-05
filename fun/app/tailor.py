@@ -13,7 +13,8 @@ from app.mock_fill import build_mock_cover_letter, build_mock_resume
 
 HONESTY = """
 HONESTY RULE (non-negotiable):
-- Use ONLY facts present in the experience bank and personal background.
+- Use ONLY facts present in the experience bank, personal background, and the
+  person's saved profile notes.
 - You may select, reorder, lightly rephrase, and emphasize — never invent.
 - Do NOT fabricate employers, job titles, dates, metrics, tools, certifications,
   team sizes, revenue, awards, or degrees.
@@ -34,7 +35,27 @@ def load_sources(settings: Settings) -> dict[str, str]:
     template = settings.resume_template_path.read_text(encoding="utf-8")
     # Validate YAML early so we fail clearly if the bank is broken.
     yaml.safe_load(bank)
-    return {"bank": bank, "background": background, "template": template}
+    profile = ""
+    if settings.profile_path.exists():
+        profile = settings.profile_path.read_text(encoding="utf-8").strip()
+    return {"bank": bank, "background": background, "template": template, "profile": profile}
+
+
+def _profile_block(sources: dict[str, str]) -> str:
+    profile = sources.get("profile", "").strip()
+    if not profile:
+        return ""
+    return f"""
+## Profile notes (extra facts the person saved about themselves; same honesty rules)
+{profile}
+"""
+
+
+SELECT = """
+Pick the experiences, projects, and skills from ALL sources (experience bank,
+background, profile notes) that best fit this job, and lead with the strongest
+matches. Leave out what does not help for this role.
+""".strip()
 
 
 async def generate_resume(settings: Settings, job_description: str, sources: dict[str, str]) -> str:
@@ -43,6 +64,8 @@ async def generate_resume(settings: Settings, job_description: str, sources: dic
 
     system = f"""You are a careful resume editor for a real person.
 {HONESTY}
+
+{SELECT}
 
 Fill the provided LaTeX resume template (sb2nov-style).
 HARD RULES FOR LATEX:
@@ -60,7 +83,7 @@ HARD RULES FOR LATEX:
 
 ## Experience bank (source of truth; includes flags and alternate bullets)
 {sources["bank"]}
-
+{_profile_block(sources)}
 ## LaTeX template to fill (preserve structure and macros)
 {sources["template"]}
 """
@@ -76,6 +99,8 @@ async def generate_cover_letter(
     system = f"""You are a careful cover-letter writer for a real person.
 {HONESTY}
 
+{SELECT}
+
 Write in the voice described in the personal background.
 Return ONLY Markdown (no LaTeX, no code fences). Aim for ~250–400 words."""
 
@@ -87,7 +112,7 @@ Return ONLY Markdown (no LaTeX, no code fences). Aim for ~250–400 words."""
 
 ## Personal background (voice & context)
 {sources["background"]}
-"""
+{_profile_block(sources)}"""
     return await complete(settings, system, user)
 
 

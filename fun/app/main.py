@@ -51,6 +51,44 @@ async def index(request: Request) -> HTMLResponse:
     )
 
 
+@app.get("/profile", response_class=HTMLResponse)
+async def profile_page(request: Request) -> HTMLResponse:
+    path = settings.profile_path
+    text = path.read_text(encoding="utf-8") if path.exists() else ""
+    return templates.TemplateResponse(
+        request,
+        "profile.html",
+        {
+            "profile": text,
+            "asset_version": int((APP_DIR / "static" / "styles.css").stat().st_mtime),
+        },
+    )
+
+
+@app.post("/api/profile")
+async def api_save_profile(content: str = Form("")) -> JSONResponse:
+    """Save free-form notes about the person to data/profile.md."""
+    settings.data_dir.mkdir(parents=True, exist_ok=True)
+    text = content.strip()
+    settings.profile_path.write_text(text + "\n" if text else "", encoding="utf-8")
+    return JSONResponse({"ok": True})
+
+
+@app.post("/api/cover")
+async def api_save_cover(
+    filename: str = Form(...),
+    content: str = Form(...),
+) -> JSONResponse:
+    """Overwrite a generated cover letter with the user's edits."""
+    safe = Path(filename).name
+    if safe != filename or ".." in filename or not safe.endswith(".md"):
+        raise HTTPException(status_code=400, detail="Invalid cover letter filename")
+    path = _safe_output_file(safe)
+    text = content if content.endswith("\n") else content + "\n"
+    path.write_text(text, encoding="utf-8")
+    return JSONResponse({"ok": True})
+
+
 @app.get("/health")
 async def health() -> dict:
     return {

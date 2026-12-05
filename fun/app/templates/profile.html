@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Profile · Tailor</title>
+  <link rel="stylesheet" href="/static/styles.css?v={{ asset_version }}" />
+</head>
+<body>
+  <main class="page">
+    <header class="top">
+      <h1 class="title">Profile</h1>
+      <a class="nav-link" href="/">Back to Tailor</a>
+    </header>
+
+    <form id="profile-form" class="compose" novalidate>
+      <textarea
+        id="profile"
+        name="content"
+        rows="24"
+        aria-label="Profile notes"
+        placeholder="Anything about you not in the master resume: projects, skills, certifications, volunteer work, numbers, links. Every tailoring run reads this. Only write true facts."
+      >{{ profile }}</textarea>
+      <div class="actions">
+        <button type="submit" id="save-btn">Save</button>
+        <p class="status" id="status" role="status" aria-live="polite"></p>
+      </div>
+    </form>
+  </main>
+
+  <script>
+    const form = document.getElementById("profile-form");
+    const box = document.getElementById("profile");
+    const statusEl = document.getElementById("status");
+    const btn = document.getElementById("save-btn");
+
+    box.addEventListener("input", () => {
+      statusEl.textContent = "Unsaved changes";
+      statusEl.className = "status";
+    });
+
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      btn.disabled = true;
+      const body = new FormData();
+      body.append("content", box.value);
+      try {
+        const res = await fetch("/api/profile", { method: "POST", body });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.detail || res.statusText || "Save failed");
+        statusEl.textContent = "Saved.";
+        statusEl.className = "status ok";
+      } catch (err) {
+        statusEl.textContent = err.message || String(err);
+        statusEl.className = "status err";
+      } finally {
+        btn.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>

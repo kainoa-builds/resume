@@ -379,3 +379,26 @@ pre {
     margin-left: 0;
   }
 }
+
+.top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 1rem;
+}
+
+.top .title {
+  margin: 0;
+}
+
+.nav-link {
+  color: var(--accent-deep);
+  font-weight: 600;
+  font-size: 0.95rem;
+}
+
+.cover-editor {
+  min-height: 360px;
+  font-size: 0.95rem;
+}
