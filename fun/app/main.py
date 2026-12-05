@@ -38,8 +38,6 @@ async def index(request: Request) -> HTMLResponse:
         {
             "provider": provider,
             "asset_version": int((APP_DIR / "static" / "styles.css").stat().st_mtime),
-            "demo_booking_url": settings.demo_booking_url,
-            "demo_video_url": settings.demo_video_url,
             "model": (
                 settings.openai_model
                 if provider == "openai"

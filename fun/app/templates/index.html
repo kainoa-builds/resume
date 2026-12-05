@@ -3,166 +3,39 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Tailor — resume & cover letter</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Source+Sans+3:wght@400;600&display=swap" rel="stylesheet" />
+  <title>Tailor</title>
   <link rel="stylesheet" href="/static/styles.css?v={{ asset_version }}" />
 </head>
 <body>
-  <div class="atmosphere" aria-hidden="true"></div>
-
-  <header class="topbar">
-    <div class="topbar-inner">
-      <a class="brand" href="#top">Tailor</a>
-      <nav class="topnav" aria-label="Page">
-        <a href="#demo">For students</a>
-        <a class="nav-cta" href="#try">Try it</a>
-      </nav>
-    </div>
-  </header>
-
-  <main id="top">
-    <section class="hero">
-      <div class="hero-copy">
-        <p class="eyebrow">For students and job seekers</p>
-        <h1>Your experience belongs on a resume.</h1>
-        <p class="lede">
-          Match your real experience to the job—clearly and honestly.
-        </p>
-        <div class="hero-actions">
-          <a class="btn-primary" href="#try">Try Tailor</a>
-          <a class="btn-quiet" href="#demo">See a student example</a>
-        </div>
-        <ul class="proof" aria-label="What you get">
-          <li><strong>Honest</strong> Built from real experience</li>
-          <li><strong>Relevant</strong> Tailored to the job</li>
-          <li><strong>Ready</strong> Download as PDF</li>
-        </ul>
-      </div>
-
-      <figure class="hero-visual" aria-label="Example of a tailored resume bullet">
-        <div class="jd-card">
-          <p class="card-label">Job description</p>
-          <p>…own the <mark>roadmap</mark> for an <mark>enterprise B2B</mark> platform and
-            partner with <mark>engineering</mark> on releases…</p>
-        </div>
-        <div class="doc-card">
-          <div class="doc-head">
-            <span class="doc-name"></span>
-            <span class="doc-line"></span>
-          </div>
-          <p class="card-label">Tailored bullet</p>
-          <p class="doc-bullet">
-            Owned the <mark>roadmap</mark> for an <mark>enterprise B2B</mark> integration
-            product, shipping releases with <mark>engineering</mark> and architecture.
-          </p>
-          <span class="doc-line"></span>
-          <span class="doc-line short"></span>
-          <span class="doc-line"></span>
-          <span class="doc-badge">PDF ready</span>
-        </div>
-        <figcaption>Example. Wording shifts to the job; the facts stay yours.</figcaption>
-      </figure>
-    </section>
-
-    <section class="demo" id="demo" aria-labelledby="demo-title">
-      <div class="demo-copy">
-        <p class="eyebrow">No job experience yet?</p>
-        <h2 id="demo-title">Class projects count.</h2>
-        <p>Campus activities, coursework, and volunteering count, too.</p>
-        <div class="demo-actions">
-          {% if demo_booking_url %}
-          <a class="btn-primary" href="{{ demo_booking_url }}" target="_blank" rel="noopener noreferrer">
-            Book a free demo
-          </a>
-          {% else %}
-          <span class="demo-coming-soon">Free demo booking soon</span>
-          {% endif %}
-          {% if demo_video_url %}
-          <a class="btn-quiet" href="{{ demo_video_url }}" target="_blank" rel="noopener noreferrer">
-            Watch the video
-          </a>
-          {% else %}
-          <span class="demo-coming-soon">Product video soon</span>
-          {% endif %}
-        </div>
-      </div>
-      <aside class="demo-card" aria-label="Illustrative student example">
-        <p class="card-label">From experience to resume</p>
-        <details class="demo-example">
-          <summary>See an example</summary>
-          <div class="demo-example-content">
-            <p><strong>What I did</strong>Sent reminders, set up tables, and guided visitors at my club’s career fair.</p>
-            <p><strong>Resume bullet</strong>Supported a student-club career fair by sending attendee reminders, setting up tables, and directing visitors.</p>
-          </div>
-        </details>
-        <p class="demo-disclaimer">Fictional example. <a href="https://spu.edu/administration/center-career-calling/career-readiness/resumes-cvs" target="_blank" rel="noopener noreferrer">SPU resume and CV guide</a></p>
-      </aside>
-    </section>
-
-    <section class="how" id="how" aria-labelledby="how-title">
-      <h2 id="how-title">Three simple steps</h2>
-      <ol class="steps">
-        <li>
-          <span class="step-num">1</span>
-          <h3>Paste a job</h3>
-          <p>Add the job description.</p>
-        </li>
-        <li>
-          <span class="step-num">2</span>
-          <h3>Match your experience</h3>
-          <p>Tailor highlights what fits.</p>
-        </li>
-        <li>
-          <span class="step-num">3</span>
-          <h3>Review and download</h3>
-          <p>Check your resume and cover letter.</p>
-        </li>
-      </ol>
-    </section>
-
-    <section class="try" id="try" aria-labelledby="try-title">
-      <div class="try-head">
-        <h2 id="try-title">Try Tailor</h2>
-        <p class="meta">Demo mode · files save locally</p>
-      </div>
+  <main class="page">
+    <h1 class="title">Tailor</h1>
 
     <form id="tailor-form" class="compose" novalidate>
-      <label class="field">
-        <span class="label">Job description</span>
-        <textarea
-          id="job_description"
-          name="job_description"
-          rows="12"
-          required
-          placeholder="Paste the full JD here…"
-        ></textarea>
-      </label>
+      <textarea
+        id="job_description"
+        name="job_description"
+        rows="12"
+        required
+        aria-label="Job description"
+        placeholder="Paste the job description"
+      ></textarea>
 
-      <fieldset class="outputs">
-        <legend>Generate</legend>
+      <div class="actions">
         <label class="check">
           <input type="checkbox" name="want_resume" id="want_resume" checked />
-          <span>Resume (LaTeX)</span>
+          <span>Resume</span>
         </label>
         <label class="check">
           <input type="checkbox" name="want_cover" id="want_cover" checked />
-          <span>Cover letter (Markdown)</span>
+          <span>Cover letter</span>
         </label>
-      </fieldset>
-
-      <div class="actions">
         <button type="submit" id="submit-btn">Generate</button>
-        <p class="meta provider-meta" id="provider-meta">
-          {{ provider }} · {{ model }}
-        </p>
+        <p class="meta provider-meta" id="provider-meta">{{ provider }} · {{ model }}</p>
       </div>
       <p class="status" id="status" role="status" aria-live="polite"></p>
     </form>
 
     <section class="results" id="results" hidden>
-      <h2>Results</h2>
       <div class="result-panels">
         <article class="panel" id="resume-panel" hidden>
           <div class="panel-head">
@@ -175,23 +48,20 @@
           </div>
 
           <div class="view-toggle" id="resume-toggle" hidden role="tablist" aria-label="Resume view">
-            <button type="button" class="toggle-btn is-active" id="tab-pdf" role="tab" aria-selected="true">PDF preview</button>
-            <button type="button" class="toggle-btn" id="tab-tex" role="tab" aria-selected="false">LaTeX source</button>
+            <button type="button" class="toggle-btn is-active" id="tab-pdf" role="tab" aria-selected="true">PDF</button>
+            <button type="button" class="toggle-btn" id="tab-tex" role="tab" aria-selected="false">LaTeX</button>
           </div>
 
           <p class="pdf-note" id="pdf-note" hidden></p>
 
           <div id="resume-pdf-view" class="resume-view" hidden>
             <div id="pdf-canvas-wrap" class="pdf-canvas-wrap">
-              <p class="pdf-loading" id="pdf-loading">Loading preview…</p>
+              <p class="pdf-loading" id="pdf-loading">Loading…</p>
             </div>
           </div>
 
           <div id="resume-tex-view" class="resume-view" hidden>
-            <label class="field tex-edit-field">
-              <span class="label">Editable LaTeX</span>
-              <textarea id="resume-out" class="tex-editor" rows="22" spellcheck="false"></textarea>
-            </label>
+            <textarea id="resume-out" class="tex-editor" rows="22" spellcheck="false" aria-label="LaTeX source"></textarea>
             <div class="tex-actions">
               <button type="button" id="recompile-btn" class="secondary-btn" hidden>Save &amp; recompile PDF</button>
               <p class="meta" id="recompile-status" role="status"></p>
@@ -208,13 +78,7 @@
         </article>
       </div>
     </section>
-    </section>
   </main>
-
-  <footer class="footer">
-    <span>Tailor</span>
-    <span>Review every output before you send it.</span>
-  </footer>
 
   <script type="module">
     import * as pdfjsLib from "/static/vendor/pdf.min.mjs";
@@ -257,7 +121,7 @@
       const token = ++renderToken;
       clearPdfCanvases();
       pdfLoading.hidden = false;
-      pdfLoading.textContent = "Loading preview…";
+      pdfLoading.textContent = "Loading…";
       pdfLoading.className = "pdf-loading";
 
       const url = `/view/pdf/${pdfName}?t=${Date.now()}`;
@@ -287,7 +151,7 @@
         pdfLoading.hidden = false;
         pdfLoading.className = "pdf-loading err";
         pdfLoading.textContent =
-          "Could not render the embedded preview. Use Open PDF or Download PDF — the file is still saved under data/output/.";
+          "Preview failed. Use Open PDF or Download PDF.";
       }
     }
 
@@ -334,7 +198,7 @@
         showResumeMode("pdf");
         recompileStatus.textContent = "PDF updated.";
         recompileStatus.className = "meta ok-meta";
-        statusEl.textContent = "Recompiled. PDF refreshed under data/output/.";
+        statusEl.textContent = "Recompiled.";
         statusEl.className = "status ok";
       } catch (err) {
         recompileStatus.textContent = err.message || String(err);
@@ -346,7 +210,7 @@
 
     form.addEventListener("submit", async (e) => {
       e.preventDefault();
-      statusEl.textContent = "Generating… this can take a moment.";
+      statusEl.textContent = "Generating…";
       statusEl.className = "status busy";
       submitBtn.disabled = true;
       results.hidden = true;
@@ -392,11 +256,11 @@
             if (data.pdf_error) {
               pdfNote.hidden = false;
               pdfNote.textContent =
-                "PDF compile failed: " + data.pdf_error + " You can edit the LaTeX and try Save & recompile.";
+                "PDF failed: " + data.pdf_error;
             } else {
               pdfNote.hidden = false;
               pdfNote.textContent =
-                "No PDF yet — showing LaTeX source. Use Save & recompile if the TeX service is up.";
+                "No PDF (TeX service not running).";
             }
             showResumeMode("tex");
           }
@@ -417,8 +281,7 @@
           coverPanel.hidden = true;
         }
 
-        const pdfBit = data.paths && data.paths.resume_pdf ? " PDF preview ready." : "";
-        statusEl.textContent = "Done. Files also saved under data/output/." + pdfBit;
+        statusEl.textContent = "Done.";
         statusEl.className = "status ok";
         results.scrollIntoView({ behavior: "smooth", block: "start" });
       } catch (err) {
