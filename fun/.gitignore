@@ -8,3 +8,6 @@ data/experience_bank.yaml.bak
 data/.cloud-sync.json
 data/*.before-cloud
 data/trash/
+data/master_versions.json
+data/master_draft.json
+data/output/master-preview-*

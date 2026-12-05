@@ -11,19 +11,19 @@ class LLMError(RuntimeError):
     pass
 
 
-async def complete(settings: Settings, system: str, user: str) -> str:
+async def complete(settings: Settings, system: str, user: str, max_tokens: int = 4096) -> str:
     provider = settings.provider()
     if provider == "openai":
-        return await _openai_compatible(settings, system, user)
+        return await _openai_compatible(settings, system, user, max_tokens)
     if provider == "anthropic":
-        return await _anthropic(settings, system, user)
+        return await _anthropic(settings, system, user, max_tokens)
     raise LLMError(
         "No API key configured. Set OPENAI_API_KEY or ANTHROPIC_API_KEY in .env "
         "(see .env.example)."
     )
 
 
-async def _openai_compatible(settings: Settings, system: str, user: str) -> str:
+async def _openai_compatible(settings: Settings, system: str, user: str, max_tokens: int = 4096) -> str:  # noqa: ARG001 — no cap; some models reject max_tokens
     url = settings.openai_base_url.rstrip("/") + "/chat/completions"
     headers = {
         "Authorization": f"Bearer {settings.openai_api_key}",
@@ -37,7 +37,7 @@ async def _openai_compatible(settings: Settings, system: str, user: str) -> str:
             {"role": "user", "content": user},
         ],
     }
-    async with httpx.AsyncClient(timeout=120.0) as client:
+    async with httpx.AsyncClient(timeout=240.0) as client:
         resp = await client.post(url, headers=headers, json=payload)
         if resp.status_code >= 400:
             raise LLMError(f"OpenAI-compatible API error {resp.status_code}: {resp.text[:500]}")
@@ -48,7 +48,7 @@ async def _openai_compatible(settings: Settings, system: str, user: str) -> str:
         raise LLMError(f"Unexpected OpenAI response shape: {data!r}") from exc
 
 
-async def _anthropic(settings: Settings, system: str, user: str) -> str:
+async def _anthropic(settings: Settings, system: str, user: str, max_tokens: int = 4096) -> str:
     url = "https://api.anthropic.com/v1/messages"
     headers = {
         "x-api-key": settings.anthropic_api_key or "",
@@ -57,12 +57,12 @@ async def _anthropic(settings: Settings, system: str, user: str) -> str:
     }
     payload = {
         "model": settings.anthropic_model,
-        "max_tokens": 4096,
+        "max_tokens": max_tokens,
         "temperature": 0.3,
         "system": system,
         "messages": [{"role": "user", "content": user}],
     }
-    async with httpx.AsyncClient(timeout=120.0) as client:
+    async with httpx.AsyncClient(timeout=240.0) as client:
         resp = await client.post(url, headers=headers, json=payload)
         if resp.status_code >= 400:
             raise LLMError(f"Anthropic API error {resp.status_code}: {resp.text[:500]}")

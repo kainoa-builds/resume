@@ -24,20 +24,81 @@
           {%- endif -%}
         </span>
         <span class="sum-meta master-edited" id="master-edited"></span>
+        {% if has_draft %}<span class="sum-meta master-draft-flag">· upload waiting for review</span>{% endif %}
       </summary>
       <div class="role-body">
-        <p class="meta master-note">
-          Every resume and cover letter is built from these facts, plus your
-          <a href="/profile">Profile</a>. The LaTeX template only sets the layout
-          (fonts and spacing); it has none of your information.
-        </p>
-        <textarea id="master-text" class="tex-editor master-editor" rows="22" spellcheck="false"
-          aria-label="Master resume (experience_bank.yaml)">{{ master.text }}</textarea>
-        <div class="tex-actions">
-          <button type="button" id="master-save-btn" class="secondary-btn">Save master resume</button>
-          <button type="button" id="master-undo-btn" class="secondary-btn" hidden>Undo changes</button>
-          <p class="meta" id="master-status" role="status"></p>
+        <div class="master-bar">
+          <label class="master-version">
+            <span>Showing</span>
+            <select id="master-version" aria-label="Saved master resumes">
+              {% for v in versions %}
+              <option value="{{ v.id }}" data-active="{{ 'true' if v.active else 'false' }}" {% if v.active %}selected{% endif %}>
+                {{ v.name }}{% if v.active %} (in use){% endif %}
+              </option>
+              {% endfor %}
+            </select>
+          </label>
+          <div class="dl-group">
+            <a class="dl" id="master-pdf-dl" href="#" download hidden>Download PDF</a>
+            <button type="button" class="secondary-btn" id="master-upload-btn">Upload a resume</button>
+            <input type="file" id="master-file" hidden
+              accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" />
+          </div>
         </div>
+
+        <div class="master-switch" id="master-switch" hidden>
+          <p class="meta">This saved version isn't the one in use.</p>
+          <button type="button" class="primary-btn" id="master-use-btn">Use this one</button>
+          <button type="button" class="secondary-btn" id="master-delete-btn">Delete it</button>
+        </div>
+
+        <p class="meta master-status" id="master-status" role="status" aria-live="polite"></p>
+
+        <section class="master-review" id="master-review" hidden aria-labelledby="review-title">
+          <h3 id="review-title">Check your upload before using it</h3>
+          <p class="meta">Read from <strong id="review-file"></strong>. Nothing changes until you pick an option at the bottom.</p>
+          <ul class="review-warnings" id="review-warnings"></ul>
+          <div class="view-toggle" role="tablist" aria-label="Upload view">
+            <button type="button" class="toggle-btn is-active" data-view="readable" data-target="review">Readable</button>
+            <button type="button" class="toggle-btn" data-view="pdf" data-target="review">PDF</button>
+          </div>
+          <div class="bank-view" id="review-readable"></div>
+          <div class="pdf-canvas-wrap" id="review-pdf" hidden><p class="pdf-loading">Loading…</p></div>
+          <div class="review-actions">
+            <input id="review-name" placeholder="Name this version" aria-label="Name this version" />
+            <button type="button" class="primary-btn" id="review-use-btn">Use this resume</button>
+            <button type="button" class="secondary-btn" id="review-keep-btn">Save, keep current</button>
+            <button type="button" class="secondary-btn" id="review-discard-btn">Discard</button>
+          </div>
+        </section>
+
+        <div id="master-view">
+          <div class="view-toggle" role="tablist" aria-label="Master resume view">
+            <button type="button" class="toggle-btn is-active" data-view="pdf" data-target="master">PDF</button>
+            <button type="button" class="toggle-btn" data-view="readable" data-target="master">Readable</button>
+          </div>
+          <div class="pdf-canvas-wrap" id="master-pdf"><p class="pdf-loading">Loading…</p></div>
+          <div class="bank-view" id="master-readable" hidden></div>
+          <p class="meta master-note">
+            Every tailored resume and cover letter is built from this, plus your
+            <a href="/profile">Profile</a>. The preview uses the safer wording for anything marked
+            pre-launch or “check”.
+          </p>
+        </div>
+
+        <details class="master-advanced" id="master-advanced">
+          <summary>Advanced: edit the raw data</summary>
+          <p class="meta master-note">
+            This is the exact text the app reads for the version in use. Only change it if you're comfortable with the format.
+          </p>
+          <textarea id="master-text" class="tex-editor master-editor" rows="22" spellcheck="false"
+            aria-label="Master resume (experience_bank.yaml)">{{ master.text }}</textarea>
+          <div class="tex-actions">
+            <button type="button" id="master-save-btn" class="secondary-btn">Save raw data</button>
+            <button type="button" id="master-undo-btn" class="secondary-btn" hidden>Undo changes</button>
+            <p class="meta" id="master-raw-status" role="status"></p>
+          </div>
+        </details>
       </div>
     </details>
 
@@ -145,13 +206,23 @@
     }
 
     // ---- Master resume panel
+    const masterCard = document.getElementById("master-card");
     const masterText = document.getElementById("master-text");
     const masterSaveBtn = document.getElementById("master-save-btn");
     const masterUndoBtn = document.getElementById("master-undo-btn");
+    const masterRawStatus = document.getElementById("master-raw-status");
     const masterStatus = document.getElementById("master-status");
     const masterMeta = document.getElementById("master-meta");
     const masterEdited = document.getElementById("master-edited");
+    const versionSelect = document.getElementById("master-version");
+    const masterPdfDl = document.getElementById("master-pdf-dl");
+    const masterSwitch = document.getElementById("master-switch");
+    const masterView = document.getElementById("master-view");
+    const review = document.getElementById("master-review");
+    const uploadBtn = document.getElementById("master-upload-btn");
+    const fileInput = document.getElementById("master-file");
     let masterSaved = masterText.value;
+    const hasDraft = {{ "true" if has_draft else "false" }};
 
     function showMasterEdited(iso) {
       if (!iso) { masterEdited.textContent = ""; return; }
@@ -162,39 +233,333 @@
 
     function plural(n, word) { return `${n} ${word}${n === 1 ? "" : "s"}`; }
 
+    function setMasterStatus(text, kind) {
+      masterStatus.textContent = text || "";
+      masterStatus.className = "meta master-status" + (kind ? " " + kind : "");
+    }
+
+    async function api(url, options) {
+      const res = await fetch(url, options);
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.detail || res.statusText || "Request failed");
+      return data;
+    }
+
+    // Draw every page of a PDF into a box (used for master + upload previews).
+    async function drawPdf(wrap, pdfName) {
+      const token = String(Date.now() + Math.random());
+      wrap.dataset.token = token;
+      wrap.querySelectorAll("canvas").forEach((c) => c.remove());
+      let note = wrap.querySelector(".pdf-loading");
+      note.hidden = false;
+      note.className = "pdf-loading";
+      note.textContent = "Loading…";
+      const pdfjsLib = await loadPdfjs();
+      const pdf = await pdfjsLib.getDocument({ url: `/view/pdf/${pdfName}` }).promise;
+      const maxWidth = Math.min((wrap.clientWidth || 700) - 32, 820);
+      for (let n = 1; n <= pdf.numPages; n++) {
+        const page = await pdf.getPage(n);
+        if (wrap.dataset.token !== token) return;
+        const base = page.getViewport({ scale: 1 });
+        const ratio = window.devicePixelRatio || 1;
+        const viewport = page.getViewport({ scale: (maxWidth / base.width) * ratio });
+        const canvas = document.createElement("canvas");
+        canvas.className = "pdf-page";
+        canvas.width = Math.floor(viewport.width);
+        canvas.height = Math.floor(viewport.height);
+        canvas.style.maxWidth = maxWidth + "px";
+        wrap.appendChild(canvas);
+        await page.render({ canvasContext: canvas.getContext("2d"), viewport }).promise;
+      }
+      note.hidden = true;
+    }
+
+    // Readable (HTML) version of a master resume, built safely with textContent.
+    function el(tag, cls, text) {
+      const node = document.createElement(tag);
+      if (cls) node.className = cls;
+      if (text) node.textContent = text;
+      return node;
+    }
+    const FLAG_LABELS = {
+      check: "check",
+      todo: "to do",
+      pre_launch: "pre-launch",
+      send_after_ga: "send after GA",
+    };
+    function dates(x) { return [x.start, x.end].filter(Boolean).join(" – "); }
+    function bulletItem(b) {
+      const li = el("li");
+      const text = typeof b === "string" ? b : b.text;
+      li.append(el("span", "", text || ""));
+      const flags = (b.flags || []).filter((f) => FLAG_LABELS[f]);
+      flags.forEach((f) => li.append(el("span", `flag flag-${f}`, FLAG_LABELS[f])));
+      if (flags.length && b.notes) li.append(el("div", "bullet-note", b.notes));
+      (b.alternates || []).forEach((alt) => {
+        const altDiv = el("div", "bullet-alt");
+        altDiv.append(el("span", "bullet-alt-label", "Safer wording: "), el("span", "", alt.text || ""));
+        li.append(altDiv);
+      });
+      if (flags.includes("check")) li.classList.add("is-check");
+      return li;
+    }
+    function renderBank(box, bank) {
+      box.replaceChildren();
+      const p = bank.profile || {};
+      box.append(el("h4", "bank-name", p.name || "No name found"));
+      const contact = [p.email, p.phone, p.location, ...(p.links || []).map((l) => l.url)].filter(Boolean);
+      if (contact.length) box.append(el("p", "bank-contact", contact.join("  ·  ")));
+      const section = (title, entries, headOf) => {
+        if (!entries || !entries.length) return;
+        box.append(el("h5", "bank-section", title));
+        entries.forEach((e) => {
+          const entry = el("div", "bank-entry");
+          const [main, sub, right] = headOf(e);
+          const head = el("div", "bank-entry-head");
+          head.append(el("strong", "", main || ""), el("span", "bank-dates", right || ""));
+          entry.append(head);
+          if (sub) entry.append(el("div", "bank-sub", sub));
+          if (e.check_note) entry.append(el("div", "bullet-note", "Check: " + e.check_note));
+          const list = el("ul", "bank-bullets");
+          (e.bullets || e.details || []).forEach((b) => list.append(bulletItem(b)));
+          if (list.children.length) entry.append(list);
+          box.append(entry);
+        });
+      };
+      section("Experience", bank.roles, (r) => [r.company, [r.title, r.location].filter(Boolean).join(" · "), dates(r)]);
+      section("Projects", bank.projects, (r) => [r.name, r.tech, dates(r)]);
+      section("Education", bank.education, (e) => [e.school, [e.degree, e.location].filter(Boolean).join(" · "), dates(e)]);
+      if (bank.skills && bank.skills.length) {
+        box.append(el("h5", "bank-section", "Skills"));
+        bank.skills.forEach((s) => {
+          const line = el("p", "bank-skill");
+          line.append(el("strong", "", (s.category || "Skills") + ": "), el("span", "", Array.isArray(s.items) ? s.items.join(", ") : s.items || ""));
+          box.append(line);
+        });
+      }
+    }
+
+    // Segmented PDF / Readable toggles for both the master view and the review.
+    function setView(target, view) {
+      document.querySelectorAll(`.toggle-btn[data-target="${target}"]`).forEach((b) => {
+        b.classList.toggle("is-active", b.dataset.view === view);
+      });
+      document.getElementById(`${target}-pdf`).hidden = view !== "pdf";
+      document.getElementById(`${target}-readable`).hidden = view !== "readable";
+    }
+    document.querySelectorAll(".toggle-btn[data-target]").forEach((b) => {
+      b.addEventListener("click", () => {
+        setView(b.dataset.target, b.dataset.view);
+        if (b.dataset.target === "review" && b.dataset.view === "pdf") loadPdfFor("review", "draft");
+      });
+    });
+
+    const pdfLoaded = {};
+    async function loadPdfFor(target, which) {
+      const key = target + ":" + which;
+      if (pdfLoaded[key]) return;
+      pdfLoaded[key] = true;
+      const wrap = document.getElementById(`${target}-pdf`);
+      const body = new FormData();
+      body.append("which", which);
+      try {
+        const data = await api("/api/master/preview", { method: "POST", body });
+        if (target === "master") {
+          masterPdfDl.hidden = false;
+          masterPdfDl.href = `/download/pdf/${data.pdf}`;
+          masterPdfDl.download = "master-resume.pdf";
+        }
+        await drawPdf(wrap, data.pdf);
+      } catch (err) {
+        pdfLoaded[key] = false;
+        const note = wrap.querySelector(".pdf-loading");
+        note.hidden = false;
+        note.className = "pdf-loading err";
+        note.textContent = (err.message || String(err)) + " Showing the readable version instead.";
+        if (target === "master") setTimeout(() => setView("master", "readable"), 1800);
+      }
+    }
+
+    async function showVersion(which) {
+      masterPdfDl.hidden = true;
+      const active = versionSelect.selectedOptions[0];
+      masterSwitch.hidden = !active || active.dataset.active === "true";
+      delete pdfLoaded["master:" + which];
+      const readable = document.getElementById("master-readable");
+      try {
+        const data = await api(`/api/master/view?which=${encodeURIComponent(which)}`);
+        renderBank(readable, data.bank);
+      } catch (err) {
+        readable.replaceChildren(el("p", "meta err-meta", err.message || String(err)));
+      }
+      loadPdfFor("master", which);
+    }
+
+    function currentWhich() {
+      const opt = versionSelect.selectedOptions[0];
+      return !opt || opt.dataset.active === "true" ? "active" : opt.value;
+    }
+
+    async function openReview(data) {
+      document.getElementById("review-file").textContent = data.filename || "your file";
+      const warnings = document.getElementById("review-warnings");
+      warnings.replaceChildren(...(data.warnings || []).map((w) => el("li", "", w)));
+      warnings.hidden = !warnings.children.length;
+      renderBank(document.getElementById("review-readable"), data.bank);
+      const nameInput = document.getElementById("review-name");
+      nameInput.value = (data.filename || "").replace(/\.(pdf|docx)$/i, "");
+      delete pdfLoaded["review:draft"];
+      setView("review", "readable");
+      review.hidden = false;
+      masterView.hidden = true;
+      masterSwitch.hidden = true;
+      review.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+
+    function closeReview() {
+      review.hidden = true;
+      masterView.hidden = false;
+      document.querySelector(".master-draft-flag")?.remove();
+    }
+
+    let masterLoaded = false;
+    masterCard.addEventListener("toggle", async () => {
+      if (!masterCard.open || masterLoaded) return;
+      masterLoaded = true;
+      if (hasDraft) {
+        try {
+          await openReview(await api("/api/master/view?which=draft"));
+          setMasterStatus("You uploaded a resume earlier that's still waiting for your OK.");
+        } catch { /* draft vanished: just show the master */ }
+      }
+      showVersion(currentWhich());
+    });
+
+    versionSelect.addEventListener("change", () => {
+      setMasterStatus("");
+      closeReview();
+      setView("master", "pdf");
+      showVersion(currentWhich());
+    });
+
+    document.getElementById("master-use-btn").addEventListener("click", async () => {
+      const opt = versionSelect.selectedOptions[0];
+      try {
+        await api(`/api/master/versions/${encodeURIComponent(opt.value)}/activate`, { method: "POST" });
+        sessionStorage.setItem("masterMsg", `Now using “${opt.textContent.trim()}”. Your previous one is still saved.`);
+        location.reload();
+      } catch (err) {
+        setMasterStatus(err.message || String(err), "err-meta");
+      }
+    });
+
+    let deleteArmed = false;
+    document.getElementById("master-delete-btn").addEventListener("click", async (e) => {
+      const opt = versionSelect.selectedOptions[0];
+      if (!deleteArmed) {
+        deleteArmed = true;
+        e.target.textContent = "Click again to delete";
+        setTimeout(() => { deleteArmed = false; e.target.textContent = "Delete it"; }, 4000);
+        return;
+      }
+      try {
+        await api(`/api/master/versions/${encodeURIComponent(opt.value)}`, { method: "DELETE" });
+        opt.remove();
+        deleteArmed = false;
+        e.target.textContent = "Delete it";
+        versionSelect.value = versionSelect.querySelector('[data-active="true"]')?.value || "";
+        setMasterStatus("Deleted.", "ok-meta");
+        showVersion(currentWhich());
+      } catch (err) {
+        setMasterStatus(err.message || String(err), "err-meta");
+      }
+    });
+
+    uploadBtn.addEventListener("click", () => fileInput.click());
+    fileInput.addEventListener("change", async () => {
+      const file = fileInput.files[0];
+      fileInput.value = "";
+      if (!file) return;
+      uploadBtn.disabled = true;
+      setMasterStatus(`Reading ${file.name}… this can take up to a minute.`, "busy");
+      const body = new FormData();
+      body.append("file", file);
+      try {
+        const data = await api("/api/master/import", { method: "POST", body });
+        setMasterStatus("");
+        await openReview(data);
+      } catch (err) {
+        setMasterStatus(err.message || String(err), "err-meta");
+      } finally {
+        uploadBtn.disabled = false;
+      }
+    });
+
+    async function acceptDraft(activate) {
+      const body = new FormData();
+      body.append("name", document.getElementById("review-name").value);
+      body.append("activate", activate ? "true" : "false");
+      try {
+        await api("/api/master/draft/accept", { method: "POST", body });
+        sessionStorage.setItem(
+          "masterMsg",
+          activate
+            ? "Done. New resumes now use your upload. The previous master resume is saved in the list above."
+            : "Saved. Pick it from the list above whenever you want to use it."
+        );
+        location.reload();
+      } catch (err) {
+        setMasterStatus(err.message || String(err), "err-meta");
+      }
+    }
+    document.getElementById("review-use-btn").addEventListener("click", () => acceptDraft(true));
+    document.getElementById("review-keep-btn").addEventListener("click", () => acceptDraft(false));
+    document.getElementById("review-discard-btn").addEventListener("click", async () => {
+      await api("/api/master/draft", { method: "DELETE" }).catch(() => {});
+      closeReview();
+      setMasterStatus("Discarded. Nothing changed.");
+      showVersion(currentWhich());
+    });
+
+    const pendingMsg = sessionStorage.getItem("masterMsg");
+    if (pendingMsg) {
+      sessionStorage.removeItem("masterMsg");
+      masterCard.open = true;
+      setMasterStatus(pendingMsg, "ok-meta");
+    }
+
+    // Raw data editor (Advanced)
     masterText.addEventListener("input", () => {
       const dirty = masterText.value !== masterSaved;
       masterUndoBtn.hidden = !dirty;
-      masterStatus.textContent = dirty ? "Unsaved edits" : "";
-      masterStatus.className = "meta";
+      masterRawStatus.textContent = dirty ? "Unsaved edits" : "";
+      masterRawStatus.className = "meta";
     });
 
     masterUndoBtn.addEventListener("click", () => {
       masterText.value = masterSaved;
       masterUndoBtn.hidden = true;
-      masterStatus.textContent = "";
+      masterRawStatus.textContent = "";
     });
 
     masterSaveBtn.addEventListener("click", async () => {
       masterSaveBtn.disabled = true;
-      masterStatus.className = "meta";
+      masterRawStatus.className = "meta";
       try {
         const body = new FormData();
         body.append("content", masterText.value);
-        const res = await fetch("/api/master", { method: "POST", body });
-        const data = await res.json().catch(() => ({}));
-        if (!res.ok) throw new Error(data.detail || res.statusText || "Save failed");
+        const data = await api("/api/master", { method: "POST", body });
         masterSaved = masterText.value;
         masterUndoBtn.hidden = true;
         const m = data.master;
         masterMeta.textContent = `${m.name || "experience_bank.yaml"} · ${plural(m.roles, "role")} · ${plural(m.bullets, "bullet")}`;
         showMasterEdited(m.updated);
-        masterStatus.textContent = "Saved. New resumes will use this.";
-        if (statusEl.classList.contains("err")) { statusEl.textContent = ""; statusEl.className = "status"; }
-        masterStatus.className = "meta ok-meta";
+        masterRawStatus.textContent = "Saved. New resumes will use this.";
+        masterRawStatus.className = "meta ok-meta";
+        if (currentWhich() === "active") showVersion("active");
       } catch (err) {
-        masterStatus.textContent = err.message || String(err);
-        masterStatus.className = "meta err-meta";
+        masterRawStatus.textContent = err.message || String(err);
+        masterRawStatus.className = "meta err-meta";
       } finally {
         masterSaveBtn.disabled = false;
       }
@@ -417,6 +782,7 @@
         statusEl.textContent = "Save or undo your master resume edits first.";
         statusEl.className = "status err";
         document.getElementById("master-card").open = true;
+        document.getElementById("master-advanced").open = true;
         return;
       }
       statusEl.textContent = "Generating…";

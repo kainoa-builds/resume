@@ -111,8 +111,20 @@ docker compose up --build
 |------|------------|
 | `data/experience_bank.yaml` | **Your** roles, bullets, skills, and CHECK/TODO/pre-launch flags |
 | `data/background.md` | Voice, career story, letter constraints |
-| `data/resume_template.tex` | sb2nov LaTeX skeleton (preamble + macros preserved) |
+| `data/resume_template.tex` | sb2nov LaTeX layout only. Name, contact, education, skills and projects are filled from the master resume |
+| `data/master_versions.json` | Every saved master resume (original + uploads). The one in use is copied to `experience_bank.yaml` |
 | `data/output/` | Generated `resume-*.tex`, `resume-*.pdf`, `cover-letter-*.md` |
+
+### Master resume: preview, upload, switch
+
+Open **Master resume** on the Tailor page to see it as a PDF (built with the
+same LaTeX template) or as readable text. **Upload a resume** takes a PDF or
+Word (.docx) file, has the AI turn it into the experience-bank format (copying
+facts only; anything unsure or not found in the file is marked `check`), and
+shows it for review. Then pick **Use this resume**, **Save, keep current**, or
+**Discard**. Earlier versions stay in the "Showing" list so you can switch back.
+An uploaded file can't carry the `pre_launch` / `send_after_ga` notes, so keep
+those in your hand-edited version. Raw editing is under **Advanced**.
 
 ---
 
