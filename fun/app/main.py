@@ -3,12 +3,13 @@ from __future__ import annotations
 from contextlib import asynccontextmanager
 from pathlib import Path
 
-from fastapi import FastAPI, Form, HTTPException, Request
+from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
 from app import cloud
+from app import master as masters
 from app.config import settings
 from app.llm import LLMError
 from app.pdf import PDFError, compile_resume_pdf
@@ -60,6 +61,8 @@ async def index(request: Request) -> HTMLResponse:
             "provider": provider,
             "asset_version": _asset_version(),
             "master": load_master(settings),
+            "versions": masters.version_summaries(settings),
+            "has_draft": masters.load_draft(settings) is not None,
             "model": (
                 settings.openai_model
                 if provider == "openai"
@@ -84,7 +87,112 @@ async def api_save_master(content: str = Form(...)) -> JSONResponse:
         master = save_master(settings, content)
     except MasterError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
+    masters.remember_active(settings)
     return JSONResponse({"ok": True, "master": {k: v for k, v in master.items() if k != "text"}})
+
+
+def _master_text(which: str) -> str:
+    """Text of the active master ("" / "active"), the upload draft, or a saved version."""
+    if which in ("", "active"):
+        return load_master(settings)["text"]
+    if which == "draft":
+        draft = masters.load_draft(settings)
+        if draft is None:
+            raise HTTPException(status_code=404, detail="No uploaded resume waiting for review.")
+        return draft["text"]
+    text = masters.get_version_text(settings, which)
+    if text is None:
+        raise HTTPException(status_code=404, detail="That saved version doesn't exist anymore.")
+    return text
+
+
+@app.get("/api/master/view")
+async def api_master_view(which: str = "") -> JSONResponse:
+    """The master resume as data, for the readable view and the review step."""
+    info = masters.review_info(settings, _master_text(which))
+    if which == "draft":
+        info["filename"] = (masters.load_draft(settings) or {}).get("filename", "")
+    else:
+        info["warnings"] = []
+    return JSONResponse(info)
+
+
+@app.post("/api/master/preview")
+async def api_master_preview(which: str = Form("")) -> JSONResponse:
+    """Build the master resume with the LaTeX template and return the PDF name."""
+    text = _master_text(which)
+    try:
+        tex = masters.write_preview_tex(settings, text)
+    except (MasterError, RuntimeError) as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    pdf = tex.with_suffix(".pdf")
+    if pdf.is_file():
+        return JSONResponse({"ok": True, "pdf": pdf.name, "tex": tex.name})
+    if not settings.tex_compile_url:
+        raise HTTPException(status_code=503, detail="PDF preview needs the TeX service (start the app with Docker Compose).")
+    try:
+        pdf_rel = await compile_resume_pdf(settings, f"data/output/{tex.name}")
+    except PDFError as exc:
+        raise HTTPException(status_code=502, detail=f"PDF build failed: {exc}") from exc
+    return JSONResponse({"ok": True, "pdf": Path(pdf_rel).name, "tex": tex.name})
+
+
+@app.post("/api/master/import")
+async def api_master_import(file: UploadFile = File(...)) -> JSONResponse:
+    """Read a PDF / Word resume and turn it into a draft master resume to review."""
+    data = await file.read(masters.MAX_UPLOAD_BYTES + 1)
+    name = file.filename or "resume"
+    try:
+        text = masters.extract_text(name, data)
+        bank = await masters.convert_text(settings, text, name)
+    except masters.ImportError_ as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except LLMError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+    draft = masters.save_draft(settings, bank, name)
+    return JSONResponse({"ok": True, "filename": draft["filename"], **masters.review_info(settings, draft["text"])})
+
+
+@app.post("/api/master/draft/accept")
+async def api_master_accept(name: str = Form(""), activate: bool = Form(True)) -> JSONResponse:
+    try:
+        saved = masters.accept_draft(settings, name, activate)
+    except MasterError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return JSONResponse({"ok": True, **saved})
+
+
+@app.delete("/api/master/draft")
+async def api_master_discard() -> JSONResponse:
+    masters.discard_draft(settings)
+    return JSONResponse({"ok": True})
+
+
+@app.post("/api/master/versions/{version_id}/activate")
+async def api_master_activate(version_id: str) -> JSONResponse:
+    try:
+        info = masters.activate_version(settings, version_id)
+    except MasterError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return JSONResponse({"ok": True, **info})
+
+
+@app.post("/api/master/versions/{version_id}/rename")
+async def api_master_rename(version_id: str, name: str = Form(...)) -> JSONResponse:
+    try:
+        masters.rename_version(settings, version_id, name)
+    except MasterError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return JSONResponse({"ok": True})
+
+
+@app.delete("/api/master/versions/{version_id}")
+async def api_master_delete(version_id: str) -> JSONResponse:
+    try:
+        masters.delete_version(settings, version_id)
+    except MasterError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return JSONResponse({"ok": True})
 
 
 @app.get("/profile", response_class=HTMLResponse)

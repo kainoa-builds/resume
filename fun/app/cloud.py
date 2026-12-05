@@ -39,7 +39,7 @@ TEXT_DOCS = {
     "master_resume": "experience_bank.yaml",
     "background": "background.md",
 }
-JSON_DOCS = {"profile": "profile.json"}
+JSON_DOCS = {"profile": "profile.json", "master_versions": "master_versions.json"}
 APP_PREFIX = "application:"
 
 
@@ -285,6 +285,19 @@ def push_profile(settings: Settings) -> None:
             _remember(settings, "profile", _doc_text("profile", data))
 
         _run(settings, "profile", go)
+
+
+def push_json(settings: Settings, key: str) -> None:
+    path = settings.data_dir / JSON_DOCS[key]
+    if path.exists():
+        text = path.read_text(encoding="utf-8")
+
+        def go(c: httpx.Client) -> None:
+            data = json.loads(text)
+            put_doc(c, key, data, _mtime(path))
+            _remember(settings, key, _doc_text(key, data))
+
+        _run(settings, key, go)
 
 
 def _push_app(c: httpx.Client, folder: Path) -> None:

@@ -11,6 +11,7 @@ from app.config import Settings
 from app.llm import complete
 from app.store import load_profile, profile_to_markdown
 from app.mock_fill import build_mock_cover_letter, build_mock_resume
+from app.render import fill_template
 
 HONESTY = """
 HONESTY RULE (non-negotiable):
@@ -35,7 +36,11 @@ def load_sources(settings: Settings) -> dict[str, str]:
     background = settings.background_path.read_text(encoding="utf-8")
     template = settings.resume_template_path.read_text(encoding="utf-8")
     # Validate YAML early so we fail clearly if the bank is broken.
-    yaml.safe_load(bank)
+    data = yaml.safe_load(bank)
+    # Heading, education, skills and projects come from the master resume, so
+    # an uploaded resume for someone else shows their own name and school.
+    if isinstance(data, dict):
+        template = fill_template(template, data)
     profile = profile_to_markdown(load_profile(settings))
     return {"bank": bank, "background": background, "template": template, "profile": profile}
 
@@ -72,7 +77,8 @@ HARD RULES FOR LATEX:
 - Keep the entire preamble, \\documentclass, packages, margin tweaks, and custom
   commands (\\resumeItem, \\resumeSubheading, \\resumeProjectHeading,
   \\resumeSubHeadingListStart/End, \\resumeItemListStart/End, etc.) unchanged.
-- Keep the heading/contact block and Education facts exact unless the bank differs.
+- Keep the heading/contact block, Education, Projects and Skills exactly as filled
+  in (you may drop a Projects or Skills line that doesn't help this job).
 - Emit tailored Experience using those macros only — do not invent a new layout.
 - Use \\textbf{{...}} sparingly for emphasis, matching the template style.
 - Return ONLY a complete compilable .tex document. No markdown fences, no commentary.
