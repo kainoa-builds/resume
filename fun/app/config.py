@@ -32,8 +32,21 @@ class Settings(BaseSettings):
     supabase_url: str = ""
     supabase_secret_key: str = ""
 
+    # Matches page: read LinkedIn job alerts from one Gmail label (IMAP + app password).
+    gmail_address: str = ""
+    gmail_app_password: str = ""
+    gmail_label: str = "Job Alerts"
+    gmail_imap_host: str = "imap.gmail.com"
+    # How often to check for new alerts while the app runs. 0 = only when you press Check now.
+    matches_check_hours: float = 6
+
     demo_booking_url: str = ""
     demo_video_url: str = ""
+
+    @field_validator("gmail_address", "gmail_app_password", "gmail_label", mode="before")
+    @classmethod
+    def _clean_plain(cls, v):
+        return v.strip().strip('"').strip("'").strip() if isinstance(v, str) else v
 
     @field_validator("anthropic_api_key", "openai_api_key", "anthropic_model", mode="before")
     @classmethod
@@ -67,6 +80,11 @@ class Settings(BaseSettings):
     def applications_dir(self) -> Path:
         # One folder per saved application (job link + exact files used). Git-ignored.
         return self.data_dir / "applications"
+
+    @property
+    def matches_path(self) -> Path:
+        # Jobs found from LinkedIn alerts, shown on the Matches page. Git-ignored.
+        return self.data_dir / "matches.json"
 
     @property
     def resume_template_path(self) -> Path:

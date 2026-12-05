@@ -39,7 +39,11 @@ TEXT_DOCS = {
     "master_resume": "experience_bank.yaml",
     "background": "background.md",
 }
-JSON_DOCS = {"profile": "profile.json", "master_versions": "master_versions.json"}
+JSON_DOCS = {
+    "profile": "profile.json",
+    "master_versions": "master_versions.json",
+    "matches": "matches.json",
+}
 APP_PREFIX = "application:"
 
 

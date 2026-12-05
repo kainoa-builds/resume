@@ -10,6 +10,7 @@ from fastapi.templating import Jinja2Templates
 
 from app import cloud
 from app import master as masters
+from app import matches
 from app.config import settings
 from app import llm
 from app.llm import LLMError
@@ -45,7 +46,12 @@ APP_DIR = Path(__file__).resolve().parent
 async def lifespan(_app: FastAPI):
     # Copy data to/from Supabase when the app starts (only if keys are set).
     cloud.sync_in_background(settings)
+    # Check the Gmail "Job Alerts" label every few hours for the Matches page.
+    import asyncio
+
+    task = asyncio.create_task(matches.run_schedule(settings))
     yield
+    task.cancel()
 
 
 app = FastAPI(title="Resume Tailorer", version="1.0.0", lifespan=lifespan)
@@ -252,6 +258,7 @@ async def api_save_application(
     role: str = Form(""),
     url: str = Form(""),
     files: str = Form(""),
+    match_id: str = Form(""),
 ) -> JSONResponse:
     """Record an application: job link/details plus copies of the exact files used."""
     if not (company.strip() or role.strip() or url.strip()):
@@ -265,6 +272,8 @@ async def api_save_application(
         job_description=job_description,
         output_files=names,
     )
+    if match_id:
+        matches.mark_progress(settings, match_id, "applied", meta["id"])
     return JSONResponse({"ok": True, "application": meta})
 
 
@@ -309,6 +318,84 @@ async def api_save_cover(
     return JSONResponse({"ok": True})
 
 
+# ------------------------------------------------------------------ matches
+
+
+@app.get("/matches", response_class=HTMLResponse)
+async def matches_page(request: Request) -> HTMLResponse:
+    data = matches.load(settings)
+    return templates.TemplateResponse(
+        request,
+        "matches.html",
+        {
+            "items": data["matches"],
+            "info": matches.summary(settings),
+            "asset_version": _asset_version(),
+        },
+    )
+
+
+@app.get("/api/matches")
+async def api_matches() -> JSONResponse:
+    data = matches.load(settings)
+    return JSONResponse({"matches": data["matches"], **matches.summary(settings)})
+
+
+@app.post("/api/matches/check")
+async def api_matches_check() -> JSONResponse:
+    """Read the Gmail alerts label now instead of waiting for the next scheduled check."""
+    result = await matches.check_now(settings)
+    return JSONResponse({**result, **matches.summary(settings)})
+
+
+@app.post("/api/matches")
+async def api_matches_add(
+    company: str = Form(...),
+    title: str = Form(...),
+    url: str = Form(""),
+) -> JSONResponse:
+    """Add a job by hand (company + title); its description is looked up on the company site."""
+    if not company.strip() or not title.strip():
+        raise HTTPException(status_code=400, detail="Add both the company and the job title.")
+    match = await matches.add_manual(settings, company, title, url)
+    return JSONResponse({"ok": True, "match": match})
+
+
+def _match_or_404(match_id: str) -> dict:
+    m = matches.get(settings, match_id)
+    if m is None:
+        raise HTTPException(status_code=404, detail="That match doesn't exist anymore.")
+    return m
+
+
+@app.get("/api/matches/{match_id}")
+async def api_match(match_id: str) -> JSONResponse:
+    return JSONResponse(_match_or_404(match_id))
+
+
+@app.post("/api/matches/{match_id}")
+async def api_match_edit(
+    match_id: str,
+    status: str | None = Form(None),
+    description: str | None = Form(None),
+) -> JSONResponse:
+    """Dismiss / restore a match, or paste its job description."""
+    _match_or_404(match_id)
+    try:
+        m = matches.edit(settings, match_id, status=status, description=description)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return JSONResponse({"ok": True, "match": m})
+
+
+@app.post("/api/matches/{match_id}/lookup")
+async def api_match_lookup(match_id: str) -> JSONResponse:
+    """Try the company's careers site again."""
+    _match_or_404(match_id)
+    m = await matches.retry_lookup(settings, match_id)
+    return JSONResponse({"ok": True, "match": m})
+
+
 @app.get("/health")
 async def health() -> dict:
     return {
@@ -340,6 +427,7 @@ async def api_generate(
     job_description: str = Form(...),
     want_resume: bool = Form(False),
     want_cover: bool = Form(False),
+    match_id: str = Form(""),
 ) -> JSONResponse:
     jd = (job_description or "").strip()
     if len(jd) < 40:
@@ -373,6 +461,8 @@ async def api_generate(
         raise HTTPException(status_code=502, detail=str(exc)) from exc
 
     paths = save_outputs(settings, resume_tex=resume_tex, cover_md=cover_md)
+    if match_id:
+        matches.mark_progress(settings, match_id, "tailored")
 
     pdf_error: str | None = None
     if paths.get("resume") and settings.tex_compile_url:

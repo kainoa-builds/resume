@@ -1,6 +1,6 @@
 <header class="topbar">
   <div class="topbar-inner">
-    <a class="brand" href="/"><span class="brand-mark" aria-hidden="true">T</span>Tailor</a>
+    <a class="brand" href="/"><span class="brand-mark" aria-hidden="true">T</span><span class="brand-name">Tailor</span></a>
     <div class="topbar-right">
       {% set cs = cloud_status() %}
       {% if cs.status != "off" %}
@@ -16,6 +16,7 @@
       {% endif %}
       <nav class="nav" aria-label="Main">
         <a class="nav-link" href="/"{% if active == "tailor" %} aria-current="page"{% endif %}>Tailor</a>
+        <a class="nav-link" href="/matches"{% if active == "matches" %} aria-current="page"{% endif %}>Matches</a>
         <a class="nav-link" href="/profile"{% if active == "profile" %} aria-current="page"{% endif %}>Profile</a>
         <a class="nav-link" href="/applications"{% if active == "applications" %} aria-current="page"{% endif %}>Applications</a>
       </nav>
