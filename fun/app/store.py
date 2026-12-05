@@ -13,6 +13,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
+from app import cloud
 from app.config import Settings
 
 # ---------------------------------------------------------------- profile
@@ -68,6 +69,7 @@ def save_profile(settings: Settings, raw: Any) -> dict[str, Any]:
     settings.profile_json_path.write_text(
         json.dumps(profile, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
     )
+    cloud.in_background(settings, cloud.push_profile)
     return profile
 
 
@@ -141,6 +143,7 @@ def save_application(
     (folder / "application.json").write_text(
         json.dumps(meta, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
     )
+    cloud.in_background(settings, cloud.push_application, folder)
     return meta
 
 
@@ -177,6 +180,7 @@ def delete_application(settings: Settings, app_id: str) -> bool:
     if folder.parent != root or not folder.is_dir():
         return False
     shutil.rmtree(folder)
+    cloud.in_background(settings, cloud.remove_application, app_id)
     return True
 
 
@@ -242,4 +246,5 @@ def save_master(settings: Settings, text: str) -> dict[str, Any]:
     if path.exists():
         shutil.copyfile(path, path.with_name(path.name + ".bak"))
     path.write_text(text, encoding="utf-8")
+    cloud.in_background(settings, cloud.push_text, "master_resume")
     return load_master(settings)

@@ -5,3 +5,6 @@ __pycache__/
 data/profile.json
 data/applications/
 data/experience_bank.yaml.bak
+data/.cloud-sync.json
+data/*.before-cloud
+data/trash/

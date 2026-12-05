@@ -21,6 +21,10 @@ class Settings(BaseSettings):
     # Compose `tex` sidecar (set in docker-compose.yml). Empty skips PDF.
     tex_compile_url: str = ""
 
+    # Optional cloud copy in Supabase (see supabase/README section in README.md).
+    supabase_url: str = ""
+    supabase_secret_key: str = ""
+
     demo_booking_url: str = ""
     demo_video_url: str = ""
 

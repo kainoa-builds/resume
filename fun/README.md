@@ -89,6 +89,8 @@ Set **one** provider in `.env` (see `.env.example`):
 | `ANTHROPIC_API_KEY` | Anthropic Messages API |
 | `ANTHROPIC_MODEL` | Default `claude-sonnet-4-20250514` |
 | `MOCK_LLM` | `1` = offline bank-fill (no API key) |
+| `SUPABASE_URL` | Optional: your Supabase project URL (cloud backup) |
+| `SUPABASE_SECRET_KEY` | Optional: Supabase secret key `sb_secret_…` (cloud backup) |
 | `TEX_COMPILE_URL` | Set by Compose to `http://tex:8080/compile` |
 
 If both LLM keys are set, **OpenAI-compatible wins**.
@@ -161,6 +163,48 @@ requirements.txt
 | **Container** | Running instances of those images (`docker compose up`). |
 | **Volume / bind mount** | `./data` mounted into **both** services so `.tex` written by `app` is visible to `tex`, and the PDF lands back on the host. |
 | **Compose** | Wires `app` + `tex`, env, depends_on, and internal DNS (`http://tex:8080`) in one command. |
+
+---
+
+## Cloud backup (Supabase, optional)
+
+Out of the box everything lives in `data/` on your computer. If you add Supabase
+keys, Tailor also keeps a copy in your own free Supabase project, so your data is
+not only on one machine:
+
+| What | Where in Supabase |
+|------|-------------------|
+| Profile, master resume (`experience_bank.yaml`), `background.md` | `tailor_docs` table |
+| Saved applications (company, role, link, job description) | `tailor_docs` table |
+| Files saved with an application (PDF, `.tex`, cover letter) | private Storage bucket `tailor` |
+
+**Set it up once (about 5 minutes):**
+
+1. Sign up at [supabase.com](https://supabase.com) and create a new project (free plan).
+   Pick a region near you. Save the database password somewhere safe; Tailor doesn't need it.
+2. In the project, open **SQL Editor → New query**, paste everything from
+   [`supabase/setup.sql`](supabase/setup.sql), and press **Run**.
+3. Open **Project Settings → API Keys**. Copy your **Project URL** and a **secret key**
+   (starts with `sb_secret_`). Put them in `fun/.env` on your computer:
+   ```
+   SUPABASE_URL=https://your-project.supabase.co
+   SUPABASE_SECRET_KEY=sb_secret_...
+   ```
+   Never share the secret key or commit it; `.env` is git-ignored.
+4. Restart: `docker compose up --build -d`. The top bar shows **Cloud backup on**
+   once the first sync finishes. Click it any time to sync again.
+
+**How syncing works:** every save goes to both your computer and Supabase. On start
+(and when you click the cloud button), Tailor compares both sides: anything missing on
+one side is copied over, and if both changed, the newer one wins. A file replaced by the
+cloud copy is kept next to it as `*.before-cloud`, and applications deleted on another
+computer are moved to `data/trash/`. On a new computer, clone the repo, add the same
+`.env`, and start Tailor: your data comes down from the cloud.
+
+**Good to know:** free Supabase projects pause after a week without use. If the top bar
+says **Cloud problem**, open the Supabase dashboard and press **Restore project**, then
+click the cloud button. The free plan has no automatic backups, so your computer's
+`data/` folder is your backup copy.
 
 ---
 

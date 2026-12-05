@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import FastAPI, Form, HTTPException, Request
@@ -7,6 +8,7 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
+from app import cloud
 from app.config import settings
 from app.llm import LLMError
 from app.pdf import PDFError, compile_resume_pdf
@@ -35,9 +37,17 @@ def _safe_output_file(filename: str) -> Path:
 
 APP_DIR = Path(__file__).resolve().parent
 
-app = FastAPI(title="Resume Tailorer", version="1.0.0")
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    # Copy data to/from Supabase when the app starts (only if keys are set).
+    cloud.sync_in_background(settings)
+    yield
+
+
+app = FastAPI(title="Resume Tailorer", version="1.0.0", lifespan=lifespan)
 app.mount("/static", StaticFiles(directory=APP_DIR / "static"), name="static")
 templates = Jinja2Templates(directory=str(APP_DIR / "templates"))
+templates.env.globals["cloud_status"] = lambda: cloud.status(settings)
 
 
 @app.get("/", response_class=HTMLResponse)
@@ -179,7 +189,19 @@ async def health() -> dict:
         "background_exists": settings.background_path.exists(),
         "template_exists": settings.resume_template_path.exists(),
         "tex_compile_url": settings.tex_compile_url or None,
+        "cloud": cloud.status(settings),
     }
+
+
+@app.post("/api/cloud/sync")
+async def api_cloud_sync() -> JSONResponse:
+    """Run a full two-way sync with Supabase now."""
+    if not cloud.enabled(settings):
+        raise HTTPException(status_code=400, detail="Supabase isn't set up in .env.")
+    import asyncio
+
+    counts = await asyncio.to_thread(cloud.sync_all, settings)
+    return JSONResponse({"ok": True, **counts, **cloud.status(settings)})
 
 
 @app.post("/api/generate")
