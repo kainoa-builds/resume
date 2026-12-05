@@ -99,8 +99,20 @@
   </main>
 
   <script type="module">
-    import * as pdfjsLib from "/static/vendor/pdf.min.mjs";
-    pdfjsLib.GlobalWorkerOptions.workerSrc = "/static/vendor/pdf.worker.min.mjs";
+    // Load the PDF viewer only when there is a PDF to show. If it can't load
+    // (e.g. an older browser), the rest of the page still works and the
+    // preview falls back to the Open PDF / Download PDF buttons.
+    let pdfjsPromise = null;
+    function loadPdfjs() {
+      if (!pdfjsPromise) {
+        pdfjsPromise = import("/static/vendor/pdf.min.mjs").then((lib) => {
+          lib.GlobalWorkerOptions.workerSrc = "/static/vendor/pdf.worker.min.mjs";
+          return lib;
+        });
+        pdfjsPromise.catch(() => { pdfjsPromise = null; });
+      }
+      return pdfjsPromise;
+    }
 
     const form = document.getElementById("tailor-form");
     const statusEl = document.getElementById("status");
@@ -151,6 +163,8 @@
 
       const url = `/view/pdf/${pdfName}?t=${Date.now()}`;
       try {
+        const pdfjsLib = await loadPdfjs();
+        if (token !== renderToken) return;
         const loadingTask = pdfjsLib.getDocument({ url, withCredentials: false });
         const pdf = await loadingTask.promise;
         if (token !== renderToken) return;
