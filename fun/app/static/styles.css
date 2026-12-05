@@ -465,6 +465,63 @@ button[type="submit"]:disabled {
   display: block;
 }
 
+/* ---------- "Built only from" sources line ---------- */
+
+.sources {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 0.45rem;
+  margin: 0.75rem 0 0;
+  font-size: 0.82rem;
+  color: var(--ink-soft);
+}
+
+.sources-lead {
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.src-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.2rem 0.6rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: var(--surface-muted);
+  color: var(--ink);
+  font: inherit;
+  line-height: 1.4;
+  text-decoration: none;
+}
+
+button.src-chip,
+a.src-chip {
+  cursor: pointer;
+}
+
+button.src-chip:hover,
+a.src-chip:hover {
+  border-color: var(--accent);
+  color: var(--accent-deep);
+  background: var(--accent-tint);
+}
+
+.src-count {
+  color: var(--ink-soft);
+  white-space: pre;
+}
+
+.sources-tail {
+  color: var(--ink-soft);
+}
+
+.sources-used {
+  margin: 0 0 0.75rem;
+  font-size: 0.85rem;
+  color: var(--ink-soft);
+}
+
 .made-by {
   margin: 0.15rem 0 0;
   font-size: 0.78rem;

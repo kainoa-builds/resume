@@ -124,6 +124,19 @@
         <button type="submit" id="submit-btn">Generate</button>
       </div>
 
+      <p class="sources" id="sources">
+        <span class="sources-lead">Built only from</span>
+        <span class="src-chip" id="src-job">Job description<span class="src-count" id="src-job-count"></span></span>
+        <button type="button" class="src-chip" id="src-master" title="Open your master resume">Master resume<span class="src-count" id="src-master-count">
+          {%- if master.ok %} · {{ master.bullets }} bullet{{ "" if master.bullets == 1 else "s" }}{% else %} · needs fixing{% endif -%}
+        </span></button>
+        <a class="src-chip" id="src-profile" href="/profile" title="Open your profile">Profile<span class="src-count">
+          {%- if profile.roles %} · {{ profile.roles }} role{{ "" if profile.roles == 1 else "s" }}{% if profile.projects %}, {{ profile.projects }} project{{ "" if profile.projects == 1 else "s" }}{% endif %}
+          {%- elif profile.has_notes %} · notes only{% else %} · empty{% endif -%}
+        </span></a>
+        <span class="sources-tail">Nothing else goes in, and nothing gets made up.</span>
+      </p>
+
       <div class="ai-row">
         <span class="ai-badge" id="ai-badge" data-state="{{ ai.state }}" data-provider="{{ ai.provider or '' }}" data-model="{{ ai.model }}">
           <span class="ai-dot" aria-hidden="true"></span><span id="ai-label">{{ ai.label }}</span>
@@ -135,6 +148,7 @@
     <p class="status" id="status" role="status" aria-live="polite"></p>
 
     <section class="results" id="results" hidden>
+      <p class="sources-used" id="sources-used" hidden></p>
       <div class="result-panels">
         <article class="panel" id="resume-panel" hidden>
           <div class="panel-head">
@@ -566,6 +580,7 @@
         masterUndoBtn.hidden = true;
         const m = data.master;
         masterMeta.textContent = `${m.name || "experience_bank.yaml"} · ${plural(m.roles, "role")} · ${plural(m.bullets, "bullet")}`;
+        document.getElementById("src-master-count").textContent = ` · ${plural(m.bullets, "bullet")}`;
         showMasterEdited(m.updated);
         masterRawStatus.textContent = "Saved. New resumes will use this.";
         masterRawStatus.className = "meta ok-meta";
@@ -633,6 +648,37 @@
     function fmtTokens(n) {
       if (n == null) return "";
       return n >= 1000 ? (n / 1000).toFixed(1).replace(/\.0$/, "") + "k" : String(n);
+    }
+
+    // "Built only from" line: live word count for the job description, and the
+    // master resume chip opens the master panel.
+    (function () {
+      const jd = document.getElementById("job_description");
+      const count = document.getElementById("src-job-count");
+      const update = () => {
+        const n = jd.value.trim() ? jd.value.trim().split(/\s+/).length : 0;
+        count.textContent = n ? ` · ${plural(n, "word")}` : "";
+      };
+      jd.addEventListener("input", update);
+      update();
+      document.getElementById("src-master").addEventListener("click", () => {
+        const card = document.getElementById("master-card");
+        card.open = true;
+        card.scrollIntoView({ behavior: "smooth", block: "start" });
+      });
+    })();
+
+    function sourcesUsedText(u) {
+      if (!u) return "";
+      const master = u.master && u.master.ok ? plural(u.master.bullets, "bullet") : "";
+      const p = u.profile || {};
+      const prof = p.roles
+        ? plural(p.roles, "role") + (p.projects ? `, ${plural(p.projects, "project")}` : "")
+        : p.has_notes ? "notes" : "";
+      return "Built only from this job description" + (u.job_words ? ` (${plural(u.job_words, "word")})` : "") +
+        ", your master resume" + (master ? ` (${master})` : "") +
+        " and your profile" + (prof ? ` (${prof})` : "") +
+        ". Every fact comes from your own material.";
     }
 
     function madeByText(m) {
@@ -892,6 +938,10 @@
         const madeBy = data.made_by || {};
         showMadeBy(document.getElementById("resume-made-by"), madeBy.resume);
         showMadeBy(document.getElementById("cover-made-by"), madeBy.cover_letter);
+        const usedEl = document.getElementById("sources-used");
+        const practice = (madeBy.resume || madeBy.cover_letter || {}).provider === "mock";
+        usedEl.textContent = sourcesUsedText(data.sources_used);
+        usedEl.hidden = practice || !data.sources_used;
 
         if (data.resume) {
           resumePanel.hidden = false;

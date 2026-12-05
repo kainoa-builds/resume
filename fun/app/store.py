@@ -92,6 +92,16 @@ def profile_to_markdown(profile: dict[str, Any]) -> str:
     return "\n".join(parts).strip()
 
 
+def profile_summary(profile: dict[str, Any]) -> dict[str, Any]:
+    """Counts for the "built only from" line on the Tailor page."""
+    roles = profile.get("roles", [])
+    return {
+        "roles": len(roles),
+        "projects": sum(len(r.get("projects", [])) for r in roles),
+        "has_notes": bool(profile.get("notes")),
+    }
+
+
 # ----------------------------------------------------------- applications
 
 _ID_RE = re.compile(r"^[0-9]{8}-[0-9]{6}-[a-z0-9-]{0,40}$")

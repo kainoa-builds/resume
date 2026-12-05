@@ -21,6 +21,7 @@ from app.store import (
     MasterError,
     load_master,
     load_profile,
+    profile_summary,
     save_application,
     save_master,
     save_profile,
@@ -62,6 +63,7 @@ async def index(request: Request) -> HTMLResponse:
             "ai": llm.status(settings),
             "asset_version": _asset_version(),
             "master": load_master(settings),
+            "profile": profile_summary(load_profile(settings)),
             "versions": masters.version_summaries(settings),
             "has_draft": masters.load_draft(settings) is not None,
         },
@@ -388,6 +390,10 @@ async def api_generate(
             "cover_letter": cover_md,
             "pdf_error": pdf_error,
             "made_by": made_by,
+            "sources_used": {
+                "job_words": len(jd.split()),
+                **sources["summary"],
+            },
         }
     )
 
