@@ -997,3 +997,21 @@ pre {
     flex-basis: 100%;
   }
 }
+
+/* Tailor page: master resume panel (reuses the Profile role-card look) */
+.master-card {
+  margin-bottom: 1rem;
+}
+
+.master-card .master-edited {
+  margin-left: -0.4rem;
+}
+
+.master-note {
+  margin-bottom: 0.85rem;
+}
+
+.master-editor {
+  min-height: 420px;
+  margin-bottom: 0.75rem;
+}

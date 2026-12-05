@@ -11,6 +11,36 @@
   <main class="page">
     <h1 class="visually-hidden">Tailor</h1>
 
+    <details class="role-card master-card" id="master-card">
+      <summary>
+        <span class="sum-title">Master resume</span>
+        <span class="sum-meta" id="master-meta" data-updated="{{ master.updated }}">
+          {%- if master.ok -%}
+            {{ master.name or "experience_bank.yaml" }} · {{ master.roles }} role{{ "" if master.roles == 1 else "s" }} · {{ master.bullets }} bullet{{ "" if master.bullets == 1 else "s" }}
+          {%- elif master.text -%}
+            Needs fixing: the format is broken
+          {%- else -%}
+            Missing: data/experience_bank.yaml
+          {%- endif -%}
+        </span>
+        <span class="sum-meta master-edited" id="master-edited"></span>
+      </summary>
+      <div class="role-body">
+        <p class="meta master-note">
+          Every resume and cover letter is built from these facts, plus your
+          <a href="/profile">Profile</a>. The LaTeX template only sets the layout
+          (fonts and spacing); it has none of your information.
+        </p>
+        <textarea id="master-text" class="tex-editor master-editor" rows="22" spellcheck="false"
+          aria-label="Master resume (experience_bank.yaml)">{{ master.text }}</textarea>
+        <div class="tex-actions">
+          <button type="button" id="master-save-btn" class="secondary-btn">Save master resume</button>
+          <button type="button" id="master-undo-btn" class="secondary-btn" hidden>Undo changes</button>
+          <p class="meta" id="master-status" role="status"></p>
+        </div>
+      </div>
+    </details>
+
     <form id="tailor-form" class="compose card" novalidate>
       <textarea
         id="job_description"
@@ -113,6 +143,62 @@
       }
       return pdfjsPromise;
     }
+
+    // ---- Master resume panel
+    const masterText = document.getElementById("master-text");
+    const masterSaveBtn = document.getElementById("master-save-btn");
+    const masterUndoBtn = document.getElementById("master-undo-btn");
+    const masterStatus = document.getElementById("master-status");
+    const masterMeta = document.getElementById("master-meta");
+    const masterEdited = document.getElementById("master-edited");
+    let masterSaved = masterText.value;
+
+    function showMasterEdited(iso) {
+      if (!iso) { masterEdited.textContent = ""; return; }
+      const d = new Date(iso);
+      masterEdited.textContent = "· edited " + d.toLocaleDateString(undefined, { month: "short", day: "numeric" });
+    }
+    showMasterEdited(masterMeta.dataset.updated);
+
+    function plural(n, word) { return `${n} ${word}${n === 1 ? "" : "s"}`; }
+
+    masterText.addEventListener("input", () => {
+      const dirty = masterText.value !== masterSaved;
+      masterUndoBtn.hidden = !dirty;
+      masterStatus.textContent = dirty ? "Unsaved edits" : "";
+      masterStatus.className = "meta";
+    });
+
+    masterUndoBtn.addEventListener("click", () => {
+      masterText.value = masterSaved;
+      masterUndoBtn.hidden = true;
+      masterStatus.textContent = "";
+    });
+
+    masterSaveBtn.addEventListener("click", async () => {
+      masterSaveBtn.disabled = true;
+      masterStatus.className = "meta";
+      try {
+        const body = new FormData();
+        body.append("content", masterText.value);
+        const res = await fetch("/api/master", { method: "POST", body });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.detail || res.statusText || "Save failed");
+        masterSaved = masterText.value;
+        masterUndoBtn.hidden = true;
+        const m = data.master;
+        masterMeta.textContent = `${m.name || "experience_bank.yaml"} · ${plural(m.roles, "role")} · ${plural(m.bullets, "bullet")}`;
+        showMasterEdited(m.updated);
+        masterStatus.textContent = "Saved. New resumes will use this.";
+        if (statusEl.classList.contains("err")) { statusEl.textContent = ""; statusEl.className = "status"; }
+        masterStatus.className = "meta ok-meta";
+      } catch (err) {
+        masterStatus.textContent = err.message || String(err);
+        masterStatus.className = "meta err-meta";
+      } finally {
+        masterSaveBtn.disabled = false;
+      }
+    });
 
     const form = document.getElementById("tailor-form");
     const statusEl = document.getElementById("status");
@@ -327,6 +413,12 @@
 
     form.addEventListener("submit", async (e) => {
       e.preventDefault();
+      if (masterText.value !== masterSaved) {
+        statusEl.textContent = "Save or undo your master resume edits first.";
+        statusEl.className = "status err";
+        document.getElementById("master-card").open = true;
+        return;
+      }
       statusEl.textContent = "Generating…";
       statusEl.className = "status busy";
       submitBtn.disabled = true;

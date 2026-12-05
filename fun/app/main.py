@@ -13,8 +13,11 @@ from app.pdf import PDFError, compile_resume_pdf
 from app.store import (
     delete_application,
     list_applications,
+    MasterError,
+    load_master,
     load_profile,
     save_application,
+    save_master,
     save_profile,
     valid_app_id,
 )
@@ -46,6 +49,7 @@ async def index(request: Request) -> HTMLResponse:
         {
             "provider": provider,
             "asset_version": _asset_version(),
+            "master": load_master(settings),
             "model": (
                 settings.openai_model
                 if provider == "openai"
@@ -61,6 +65,16 @@ async def index(request: Request) -> HTMLResponse:
 
 def _asset_version() -> int:
     return int((APP_DIR / "static" / "styles.css").stat().st_mtime)
+
+
+@app.post("/api/master")
+async def api_save_master(content: str = Form(...)) -> JSONResponse:
+    """Save edits to the master resume (data/experience_bank.yaml)."""
+    try:
+        master = save_master(settings, content)
+    except MasterError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return JSONResponse({"ok": True, "master": {k: v for k, v in master.items() if k != "text"}})
 
 
 @app.get("/profile", response_class=HTMLResponse)
