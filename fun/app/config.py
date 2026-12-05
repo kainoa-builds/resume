@@ -1,5 +1,6 @@
 from pathlib import Path
 
+from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -13,7 +14,13 @@ class Settings(BaseSettings):
     openai_model: str = "gpt-4o-mini"
 
     anthropic_api_key: str | None = None
-    anthropic_model: str = "claude-sonnet-4-20250514"
+    anthropic_model: str = "claude-opus-5-5"
+    # How hard Claude thinks: low | medium | high | xhigh | max. Empty = model default.
+    anthropic_effort: str = "medium"
+
+    # Which AI to use when both keys are set: "anthropic" or "openai".
+    # Empty = Claude if ANTHROPIC_API_KEY is set, otherwise OpenAI.
+    ai_provider: str = ""
 
     # When true, skip the LLM and fill from the bank deterministically (offline demo).
     mock_llm: bool = False
@@ -27,6 +34,15 @@ class Settings(BaseSettings):
 
     demo_booking_url: str = ""
     demo_video_url: str = ""
+
+    @field_validator("anthropic_api_key", "openai_api_key", "anthropic_model", mode="before")
+    @classmethod
+    def _clean(cls, v):
+        # Forgive keys pasted with spaces or quotes around them.
+        if isinstance(v, str):
+            v = v.strip().strip('"').strip("'").strip()
+            return v or None
+        return v
 
     @property
     def experience_bank_path(self) -> Path:
@@ -63,10 +79,13 @@ class Settings(BaseSettings):
     def provider(self) -> str | None:
         if self.mock_llm:
             return "mock"
-        if self.openai_api_key:
+        choice = self.ai_provider.strip().lower()
+        if choice == "openai" and self.openai_api_key:
             return "openai"
         if self.anthropic_api_key:
             return "anthropic"
+        if self.openai_api_key:
+            return "openai"
         return None
 
 

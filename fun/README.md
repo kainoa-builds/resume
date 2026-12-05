@@ -87,13 +87,17 @@ Set **one** provider in `.env` (see `.env.example`):
 | `OPENAI_BASE_URL` | Default `https://api.openai.com/v1` |
 | `OPENAI_MODEL` | Default `gpt-4o-mini` |
 | `ANTHROPIC_API_KEY` | Anthropic Messages API |
-| `ANTHROPIC_MODEL` | Default `claude-sonnet-4-20250514` |
+| `ANTHROPIC_MODEL` | Default `claude-opus-5-5` (or `claude-sonnet-5-5`, cheaper) |
+| `ANTHROPIC_EFFORT` | How hard Claude thinks: `low` / `medium` (default) / `high` |
+| `AI_PROVIDER` | Only if both keys are set: `anthropic` or `openai` |
 | `MOCK_LLM` | `1` = offline bank-fill (no API key) |
 | `SUPABASE_URL` | Optional: your Supabase project URL (cloud backup) |
 | `SUPABASE_SECRET_KEY` | Optional: Supabase secret key `sb_secret_…` (cloud backup) |
 | `TEX_COMPILE_URL` | Set by Compose to `http://tex:8080/compile` |
 
-If both LLM keys are set, **OpenAI-compatible wins**.
+If both LLM keys are set, **Claude wins** unless `AI_PROVIDER=openai`.
+
+The badge under **Generate** shows which AI is in use (Claude, practice mode, or no key). **Test connection** sends a tiny message to check the key, model and credits. Each result says who made it, e.g. *Tailored by Claude · claude-opus-5-5 · 41s · 12k in / 3k out tokens*.
 
 ### Offline demo (no API key)
 

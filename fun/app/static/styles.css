@@ -392,9 +392,87 @@ button[type="submit"]:disabled {
   color: var(--err);
 }
 
-.provider-meta {
-  font-size: 0.75rem;
-  color: var(--ink-faint);
+/* ---------- AI status (which AI writes the results) ---------- */
+
+.ai-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 0.9rem;
+  margin-top: 0.75rem;
+}
+
+.ai-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.25rem 0.7rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  font-size: 0.82rem;
+  color: var(--ink-soft);
+  background: #fff;
+}
+
+.ai-dot {
+  width: 0.55rem;
+  height: 0.55rem;
+  border-radius: 50%;
+  background: var(--ink-faint);
+}
+
+.ai-badge[data-state="ready"],
+.ai-badge[data-state="ok"] {
+  border-color: var(--accent);
+  color: var(--accent-deep);
+  background: var(--accent-tint);
+}
+
+.ai-badge[data-state="ready"] .ai-dot,
+.ai-badge[data-state="ok"] .ai-dot {
+  background: var(--accent);
+}
+
+.ai-badge[data-state="practice"] {
+  border-color: #f5c46b;
+  color: #8a5300;
+  background: #fffaeb;
+}
+
+.ai-badge[data-state="practice"] .ai-dot {
+  background: #f0a42b;
+}
+
+.ai-badge[data-state="missing"],
+.ai-badge[data-state="error"] {
+  border-color: #f4b4ae;
+  color: var(--err);
+  background: var(--err-tint);
+}
+
+.ai-badge[data-state="missing"] .ai-dot,
+.ai-badge[data-state="error"] .ai-dot {
+  background: var(--err);
+}
+
+.ai-hint {
+  display: none;
+  margin-top: 0.4rem;
+  font-size: 0.82rem;
+}
+
+.ai-hint.is-shown {
+  display: block;
+}
+
+.made-by {
+  margin: 0.15rem 0 0;
+  font-size: 0.78rem;
+  color: var(--accent-deep);
+}
+
+.made-by[data-provider="mock"] {
+  color: #8a5300;
 }
 
 .status {
@@ -1305,3 +1383,12 @@ pre {
 }
 
 .pdf-canvas-wrap[hidden] { display: none; }
+
+#ai-test-btn {
+  color: var(--accent-deep);
+}
+
+#ai-test-btn:hover {
+  color: var(--accent-deep);
+  background: var(--accent-tint);
+}

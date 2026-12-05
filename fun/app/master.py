@@ -218,12 +218,14 @@ async def convert_text(settings: Settings, text: str, filename: str) -> dict[str
     if settings.mock_llm:
         bank = mock_convert(text)
     else:
-        raw = await complete(
-            settings,
-            CONVERT_SYSTEM,
-            f"## Resume text (from {Path(filename).name})\n\n{text}",
-            max_tokens=8000,
-        )
+        raw = (
+            await complete(
+                settings,
+                CONVERT_SYSTEM,
+                f"## Resume text (from {Path(filename).name})\n\n{text}",
+                max_tokens=16000,
+            )
+        ).text
         try:
             bank = yaml.safe_load(_strip_fences(raw))
         except yaml.YAMLError as exc:
