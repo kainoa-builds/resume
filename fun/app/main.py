@@ -11,6 +11,7 @@ from fastapi.templating import Jinja2Templates
 from app import cloud
 from app import master as masters
 from app.config import settings
+from app import llm
 from app.llm import LLMError
 from app.pdf import PDFError, compile_resume_pdf
 from app.store import (
@@ -53,26 +54,44 @@ templates.env.globals["cloud_status"] = lambda: cloud.status(settings)
 
 @app.get("/", response_class=HTMLResponse)
 async def index(request: Request) -> HTMLResponse:
-    provider = settings.provider() or "none"
     return templates.TemplateResponse(
         request,
         "index.html",
         {
-            "provider": provider,
+            "ai": llm.status(settings),
             "asset_version": _asset_version(),
             "master": load_master(settings),
             "versions": masters.version_summaries(settings),
             "has_draft": masters.load_draft(settings) is not None,
-            "model": (
-                settings.openai_model
-                if provider == "openai"
-                else settings.anthropic_model
-                if provider == "anthropic"
-                else "bank-fill"
-                if provider == "mock"
-                else "—"
-            ),
         },
+    )
+
+
+@app.get("/api/ai/status")
+async def api_ai_status() -> JSONResponse:
+    """Which AI the app will use (no network call)."""
+    return JSONResponse(llm.status(settings))
+
+
+@app.post("/api/ai/test")
+async def api_ai_test() -> JSONResponse:
+    """Make a tiny real call so you know the key, model and credits work."""
+    info = llm.status(settings)
+    if info["state"] == "practice":
+        return JSONResponse({"ok": False, **info, "message": "Practice mode is on, so nothing was sent to Claude."})
+    if info["state"] == "missing":
+        return JSONResponse({"ok": False, **info, "message": "No API key yet. " + info["hint"]})
+    try:
+        result = await llm.test_connection(settings)
+    except LLMError as exc:
+        return JSONResponse({"ok": False, **info, "message": str(exc)})
+    return JSONResponse(
+        {
+            "ok": True,
+            **info,
+            "message": f"It works. {result.model} answered in {result.seconds}s.",
+            "result": result.meta(),
+        }
     )
 
 
@@ -292,6 +311,7 @@ async def health() -> dict:
     return {
         "ok": True,
         "provider": settings.provider(),
+        "ai": llm.status(settings),
         "data_dir": str(settings.data_dir),
         "bank_exists": settings.experience_bank_path.exists(),
         "background_exists": settings.background_path.exists(),
@@ -336,12 +356,15 @@ async def api_generate(
 
     resume_tex: str | None = None
     cover_md: str | None = None
+    made_by: dict[str, dict] = {}
 
     try:
         if want_resume:
-            resume_tex = await generate_resume(settings, jd, sources)
+            res = await generate_resume(settings, jd, sources)
+            resume_tex, made_by["resume"] = res.text, res.meta()
         if want_cover:
-            cover_md = await generate_cover_letter(settings, jd, sources)
+            cov = await generate_cover_letter(settings, jd, sources)
+            cover_md, made_by["cover_letter"] = cov.text, cov.meta()
     except LLMError as exc:
         raise HTTPException(status_code=502, detail=str(exc)) from exc
 
@@ -362,6 +385,7 @@ async def api_generate(
             "resume": resume_tex,
             "cover_letter": cover_md,
             "pdf_error": pdf_error,
+            "made_by": made_by,
         }
     )
 

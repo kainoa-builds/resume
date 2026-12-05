@@ -8,7 +8,7 @@ from pathlib import Path
 import yaml
 
 from app.config import Settings
-from app.llm import complete
+from app.llm import LLMResult, complete
 from app.store import load_profile, profile_to_markdown
 from app.mock_fill import build_mock_cover_letter, build_mock_resume
 from app.render import fill_template
@@ -63,9 +63,13 @@ matches. Leave out what does not help for this role.
 """.strip()
 
 
-async def generate_resume(settings: Settings, job_description: str, sources: dict[str, str]) -> str:
+def _practice(text: str) -> LLMResult:
+    return LLMResult(text=text, provider="mock", model="practice mode")
+
+
+async def generate_resume(settings: Settings, job_description: str, sources: dict[str, str]) -> LLMResult:
     if settings.mock_llm:
-        return build_mock_resume(settings)
+        return _practice(build_mock_resume(settings))
 
     system = f"""You are a careful resume editor for a real person.
 {HONESTY}
@@ -98,9 +102,9 @@ HARD RULES FOR LATEX:
 
 async def generate_cover_letter(
     settings: Settings, job_description: str, sources: dict[str, str]
-) -> str:
+) -> LLMResult:
     if settings.mock_llm:
-        return build_mock_cover_letter(settings, job_description)
+        return _practice(build_mock_cover_letter(settings, job_description))
 
     system = f"""You are a careful cover-letter writer for a real person.
 {HONESTY}

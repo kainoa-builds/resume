@@ -121,9 +121,16 @@
           <input type="checkbox" name="want_cover" id="want_cover" checked />
           <span>Cover letter</span>
         </label>
-        {% if provider != "mock" %}<p class="meta provider-meta" id="provider-meta" title="AI model in use">{{ model }}</p>{% endif %}
         <button type="submit" id="submit-btn">Generate</button>
       </div>
+
+      <div class="ai-row">
+        <span class="ai-badge" id="ai-badge" data-state="{{ ai.state }}" data-provider="{{ ai.provider or '' }}" data-model="{{ ai.model }}">
+          <span class="ai-dot" aria-hidden="true"></span><span id="ai-label">{{ ai.label }}</span>
+        </span>
+        {% if ai.state == "ready" %}<button type="button" class="link-btn" id="ai-test-btn">Test connection</button>{% endif %}
+      </div>
+      <p class="meta ai-hint{% if ai.state != 'ready' or ai.provider != 'anthropic' %} is-shown{% endif %}" id="ai-hint" role="status" aria-live="polite">{% if ai.state != "ready" or ai.provider != "anthropic" %}{{ ai.hint }}{% endif %}</p>
     </form>
     <p class="status" id="status" role="status" aria-live="polite"></p>
 
@@ -131,7 +138,10 @@
       <div class="result-panels">
         <article class="panel" id="resume-panel" hidden>
           <div class="panel-head">
-            <h3>Resume</h3>
+            <div>
+              <h3>Resume</h3>
+              <p class="made-by" id="resume-made-by" hidden></p>
+            </div>
             <div class="dl-group">
               <a class="dl" id="resume-pdf-dl" href="#" download hidden>Download PDF</a>
               <a class="dl" id="resume-pdf-open" href="#" target="_blank" rel="noopener" hidden>Open PDF</a>
@@ -163,7 +173,10 @@
 
         <article class="panel" id="cover-panel" hidden>
           <div class="panel-head">
-            <h3>Cover letter</h3>
+            <div>
+              <h3>Cover letter</h3>
+              <p class="made-by" id="cover-made-by" hidden></p>
+            </div>
             <a class="dl" id="cover-dl" href="#" download>Download</a>
           </div>
           <textarea id="cover-out" class="cover-editor" rows="20" aria-label="Cover letter"></textarea>
@@ -585,6 +598,69 @@
     const coverSaveBtn = document.getElementById("cover-save-btn");
     const coverStatus = document.getElementById("cover-status");
 
+    const aiBadge = document.getElementById("ai-badge");
+    const aiHint = document.getElementById("ai-hint");
+    const aiTestBtn = document.getElementById("ai-test-btn");
+
+    function setHint(text, kind) {
+      aiHint.textContent = text || "";
+      aiHint.className = "meta ai-hint" + (text ? " is-shown" : "") + (kind ? " " + kind : "");
+    }
+
+    if (aiTestBtn) {
+      aiTestBtn.addEventListener("click", async () => {
+        aiTestBtn.disabled = true;
+        setHint("Sending a tiny test message to Claude…", "");
+        try {
+          const res = await fetch("/api/ai/test", { method: "POST" });
+          const data = await res.json().catch(() => ({}));
+          if (data.ok) {
+            aiBadge.dataset.state = "ok";
+            setHint("✓ " + data.message, "ok-meta");
+          } else {
+            aiBadge.dataset.state = "error";
+            setHint(data.message || "The test failed.", "err-meta");
+          }
+        } catch (err) {
+          aiBadge.dataset.state = "error";
+          setHint("Couldn't reach the app: " + (err.message || err), "err-meta");
+        } finally {
+          aiTestBtn.disabled = false;
+        }
+      });
+    }
+
+    function fmtTokens(n) {
+      if (n == null) return "";
+      return n >= 1000 ? (n / 1000).toFixed(1).replace(/\.0$/, "") + "k" : String(n);
+    }
+
+    function madeByText(m) {
+      if (!m) return "";
+      if (m.provider === "mock") return "Practice mode sample: filled from your master resume, no AI used";
+      const who = m.provider === "anthropic" ? "Tailored by Claude" : "Tailored by";
+      const parts = [`${who} · ${m.model}`, `${m.seconds}s`];
+      if (m.input_tokens != null || m.output_tokens != null) {
+        parts.push(`${fmtTokens(m.input_tokens)} in / ${fmtTokens(m.output_tokens)} out tokens`);
+      }
+      return parts.join(" · ");
+    }
+
+    function showMadeBy(el, m) {
+      el.textContent = madeByText(m);
+      el.dataset.provider = m ? m.provider : "";
+      el.hidden = !m;
+    }
+
+    function busyLabel() {
+      const st = aiBadge.dataset.state;
+      const prov = aiBadge.dataset.provider;
+      if (st === "practice") return "Filling from your master resume (practice mode, no AI)…";
+      if (prov === "anthropic") return `Tailoring with Claude (${aiBadge.dataset.model})…`;
+      if (prov === "openai") return `Tailoring with ${aiBadge.dataset.model}…`;
+      return "Generating…";
+    }
+
     let currentCoverName = null;
     let coverSaved = "";
     let currentTexName = null;
@@ -785,8 +861,14 @@
         document.getElementById("master-advanced").open = true;
         return;
       }
-      statusEl.textContent = "Generating…";
+      const label = busyLabel();
+      const started = Date.now();
+      statusEl.textContent = label;
       statusEl.className = "status busy";
+      const timer = setInterval(() => {
+        const secs = Math.round((Date.now() - started) / 1000);
+        statusEl.textContent = `${label} ${secs}s` + (secs >= 20 && aiBadge.dataset.state !== "practice" ? " (this usually takes 30–90 seconds)" : "");
+      }, 1000);
       submitBtn.disabled = true;
       results.hidden = true;
       recompileStatus.textContent = "";
@@ -806,6 +888,10 @@
         results.hidden = false;
         const resumePanel = document.getElementById("resume-panel");
         const coverPanel = document.getElementById("cover-panel");
+
+        const madeBy = data.made_by || {};
+        showMadeBy(document.getElementById("resume-made-by"), madeBy.resume);
+        showMadeBy(document.getElementById("cover-made-by"), madeBy.cover_letter);
 
         if (data.resume) {
           resumePanel.hidden = false;
@@ -863,13 +949,19 @@
         applyForm.reset();
         applyStatus.textContent = "";
 
-        statusEl.textContent = "Done.";
+        const first = madeBy.resume || madeBy.cover_letter;
+        statusEl.textContent = first && first.provider === "mock"
+          ? "Done (practice mode: no AI was used)."
+          : first && first.provider === "anthropic"
+            ? `Done. Claude tailored this in ${Math.round((Date.now() - started) / 1000)}s.`
+            : "Done.";
         statusEl.className = "status ok";
         results.scrollIntoView({ behavior: "smooth", block: "start" });
       } catch (err) {
         statusEl.textContent = err.message || String(err);
         statusEl.className = "status err";
       } finally {
+        clearInterval(timer);
         submitBtn.disabled = false;
       }
     });
