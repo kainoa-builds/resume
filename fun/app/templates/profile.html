@@ -15,6 +15,7 @@
 
     <p class="meta">Every tailoring run reads this along with your master resume. Only write true facts.</p>
 
+    <h2 class="section-title">Experience</h2>
     <div id="roles"></div>
     <button type="button" class="secondary-btn" id="add-role">+ Add role</button>
 
@@ -29,31 +30,37 @@
   </main>
 
   <template id="role-tpl">
-    <section class="role-card">
-      <div class="role-grid">
-        <input data-f="title" placeholder="Title (e.g. Product Manager)" aria-label="Title" />
-        <input data-f="company" placeholder="Company" aria-label="Company" />
-        <input data-f="start" placeholder="Start (e.g. Jun 2023)" aria-label="Start date" />
-        <input data-f="end" placeholder="End (or Present)" aria-label="End date" />
-        <input data-f="location" placeholder="Location (optional)" aria-label="Location" />
+    <details class="role-card">
+      <summary><span class="sum-title"></span><span class="sum-meta"></span></summary>
+      <div class="role-body">
+        <div class="role-grid">
+          <label class="field"><span>Job title</span><input data-f="title" placeholder="Product Manager" /></label>
+          <label class="field"><span>Company</span><input data-f="company" placeholder="IBM" /></label>
+          <label class="field"><span>Start</span><input data-f="start" placeholder="Jun 2023" /></label>
+          <label class="field"><span>End</span><input data-f="end" placeholder="Present" /></label>
+          <label class="field wide"><span>Location (optional)</span><input data-f="location" /></label>
+        </div>
+        <h3 class="sub-title">Projects</h3>
+        <div class="projects"></div>
+        <div class="role-actions">
+          <button type="button" class="secondary-btn add-project">+ Project</button>
+          <button type="button" class="link-btn remove-role">Remove role</button>
+        </div>
       </div>
-      <div class="projects"></div>
-      <div class="role-actions">
-        <button type="button" class="secondary-btn add-project">+ Project</button>
-        <button type="button" class="link-btn remove-role">Remove role</button>
-      </div>
-    </section>
+    </details>
   </template>
 
   <template id="project-tpl">
-    <div class="project">
-      <div class="project-head">
-        <input data-f="name" placeholder="Project (e.g. SEAS)" aria-label="Project name" />
-        <button type="button" class="link-btn remove-project">Remove</button>
+    <details class="project">
+      <summary><span class="sum-title"></span><span class="sum-meta"></span></summary>
+      <div class="project-body">
+        <label class="field"><span>Project name</span><input data-f="name" placeholder="SEAS" /></label>
+        <label class="field"><span>Everything you did</span>
+          <textarea data-f="details" rows="6"
+            placeholder="What you did, how, tools, results, numbers"></textarea></label>
+        <button type="button" class="link-btn remove-project">Remove project</button>
       </div>
-      <textarea data-f="details" rows="6" aria-label="Project details"
-        placeholder="Dump everything you did on this: what, how, tools, results, numbers"></textarea>
-    </div>
+    </details>
   </template>
 
   <script>
@@ -70,33 +77,61 @@
       statusEl.className = "status";
     }
 
-    function addProject(roleEl, p = {}) {
+    function updateRoleSummary(card) {
+      const v = (f) => card.querySelector(`.role-grid [data-f="${f}"]`).value.trim();
+      const head = [v("title"), v("company")].filter(Boolean).join(" · ") || "New role";
+      const dates = [v("start"), v("end")].filter(Boolean).join(" – ");
+      const n = card.querySelectorAll(".project").length;
+      const meta = [dates, n ? `${n} project${n === 1 ? "" : "s"}` : ""].filter(Boolean).join(" · ");
+      card.querySelector(":scope > summary .sum-title").textContent = head;
+      card.querySelector(":scope > summary .sum-meta").textContent = meta;
+    }
+
+    function updateProjectSummary(node) {
+      const name = node.querySelector('[data-f="name"]').value.trim() || "New project";
+      const details = node.querySelector('[data-f="details"]').value.trim();
+      const firstLine = details.split("\n")[0];
+      node.querySelector("summary .sum-title").textContent = name;
+      node.querySelector("summary .sum-meta").textContent =
+        firstLine.length > 70 ? firstLine.slice(0, 70) + "…" : firstLine;
+    }
+
+    function addProject(roleEl, p = {}, open = false) {
       const node = projectTpl.content.firstElementChild.cloneNode(true);
       node.querySelector('[data-f="name"]').value = p.name || "";
       node.querySelector('[data-f="details"]').value = p.details || "";
+      node.open = open;
+      node.addEventListener("input", () => updateProjectSummary(node));
       node.querySelector(".remove-project").addEventListener("click", () => {
         node.remove();
+        updateRoleSummary(roleEl);
         markDirty();
       });
       roleEl.querySelector(".projects").appendChild(node);
+      updateProjectSummary(node);
+      updateRoleSummary(roleEl);
       return node;
     }
 
-    function addRole(r = {}) {
+    function addRole(r = {}, open = false) {
       const node = roleTpl.content.firstElementChild.cloneNode(true);
       for (const f of ["title", "company", "start", "end", "location"]) {
         node.querySelector(`[data-f="${f}"]`).value = r[f] || "";
       }
+      node.open = open;
       (r.projects || []).forEach((p) => addProject(node, p));
+      node.querySelector(".role-grid").addEventListener("input", () => updateRoleSummary(node));
       node.querySelector(".add-project").addEventListener("click", () => {
-        addProject(node).querySelector("input").focus();
+        addProject(node, {}, true).querySelector("input").focus();
         markDirty();
       });
       node.querySelector(".remove-role").addEventListener("click", () => {
+        if (!confirm("Remove this role and its projects?")) return;
         node.remove();
         markDirty();
       });
       rolesEl.appendChild(node);
+      updateRoleSummary(node);
       return node;
     }
 
@@ -115,12 +150,16 @@
       return { roles, notes: notesEl.value };
     }
 
+    function collapseAll() {
+      rolesEl.querySelectorAll("details").forEach((d) => (d.open = false));
+    }
+
     initial.roles.forEach((r) => addRole(r));
     notesEl.value = initial.notes || "";
 
     document.getElementById("add-role").addEventListener("click", () => {
-      const node = addRole({});
-      addProject(node);
+      const node = addRole({}, true);
+      addProject(node, {}, true);
       node.querySelector("input").focus();
       markDirty();
     });
@@ -136,6 +175,7 @@
         });
         const data = await res.json().catch(() => ({}));
         if (!res.ok) throw new Error(data.detail || res.statusText || "Save failed");
+        collapseAll();
         statusEl.textContent = "Saved.";
         statusEl.className = "status ok";
       } catch (err) {

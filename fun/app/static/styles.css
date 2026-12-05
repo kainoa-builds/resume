@@ -553,3 +553,139 @@ input:not([type="checkbox"]):focus {
 .app-body a {
   color: var(--accent-deep);
 }
+
+/* Collapsible profile roles/projects */
+.role-card {
+  padding: 0;
+}
+
+.role-card > summary,
+.project > summary {
+  cursor: pointer;
+  list-style: none;
+  display: flex;
+  align-items: baseline;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.role-card > summary::-webkit-details-marker,
+.project > summary::-webkit-details-marker {
+  display: none;
+}
+
+.role-card > summary::before,
+.project > summary::before {
+  content: "▸";
+  color: var(--accent);
+  width: 0.8rem;
+  transition: transform 0.15s ease;
+}
+
+.role-card[open] > summary::before,
+.project[open] > summary::before {
+  transform: rotate(90deg);
+}
+
+.role-card > summary {
+  padding: 0.9rem 1rem;
+}
+
+.role-card > summary .sum-title {
+  font-weight: 700;
+}
+
+.sum-meta {
+  color: var(--ink-soft);
+  font-size: 0.88rem;
+}
+
+.role-body {
+  padding: 0 1rem 1rem;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.field > span {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--ink-soft);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.field.wide {
+  grid-column: 1 / -1;
+}
+
+.sub-title {
+  font-size: 0.9rem;
+  margin: 1.25rem 0 0.25rem;
+  color: var(--ink-soft);
+}
+
+.project {
+  margin-top: 0.5rem;
+  padding: 0.5rem 0 0.5rem 0.85rem;
+}
+
+.project > summary .sum-title {
+  font-weight: 600;
+}
+
+.project-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  padding-top: 0.6rem;
+  align-items: flex-start;
+}
+
+.project-body .field {
+  width: 100%;
+}
+
+/* Applications table */
+.app-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.95rem;
+}
+
+.app-table th {
+  text-align: left;
+  font-size: 0.78rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--ink-soft);
+  border-bottom: 1px solid var(--line);
+  padding: 0.5rem 0.75rem 0.5rem 0;
+}
+
+.app-table td {
+  border-bottom: 1px solid var(--line);
+  padding: 0.7rem 0.75rem 0.7rem 0;
+  vertical-align: top;
+}
+
+.app-table a {
+  color: var(--accent-deep);
+}
+
+.app-table .empty-row td {
+  color: var(--ink-soft);
+  padding: 1.25rem 0;
+}
+
+.app-table .muted {
+  color: var(--ink-soft);
+}
+
+.table-wrap {
+  overflow-x: auto;
+}

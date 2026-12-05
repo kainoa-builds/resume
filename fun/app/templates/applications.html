@@ -13,31 +13,45 @@
       <nav class="nav"><a class="nav-link" href="/">Tailor</a><a class="nav-link" href="/profile">Profile</a></nav>
     </header>
 
-    {% if not apps %}
-      <p class="meta">Nothing saved yet. After you generate, use "Save application" under the results.</p>
-    {% endif %}
-
-    {% for a in apps %}
-      <details class="app-row">
-        <summary>
-          <span class="app-date">{{ a.applied_on }}</span>
-          <span class="app-name">{{ a.company or "—" }}{% if a.role %} · {{ a.role }}{% endif %}</span>
-        </summary>
-        <div class="app-body">
-          {% if a.url %}
-            <p><a href="{{ a.url }}" target="_blank" rel="noopener noreferrer">Job posting</a></p>
-          {% endif %}
-          <p class="app-files">
-            {% for f in a.files %}
-              <a class="dl" href="/applications/{{ a.id }}/{{ f }}" {% if not f.endswith('.pdf') %}download{% else %}target="_blank" rel="noopener"{% endif %}>{{ f }}</a>
-            {% else %}
-              <span class="meta">No files saved.</span>
-            {% endfor %}
-          </p>
-          <pre>{{ a.job_description }}</pre>
-        </div>
-      </details>
-    {% endfor %}
+    <div class="table-wrap">
+      <table class="app-table">
+        <thead>
+          <tr>
+            <th>Applied</th>
+            <th>Company</th>
+            <th>Job title</th>
+            <th>Job link</th>
+            <th>Resume used</th>
+            <th>Cover letter</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for a in apps %}
+            <tr>
+              <td class="muted">{{ a.applied_on }}</td>
+              <td>{{ a.company or "—" }}</td>
+              <td>{{ a.role or "—" }}</td>
+              <td>
+                {% if a.url %}<a href="{{ a.url }}" target="_blank" rel="noopener noreferrer">Posting</a> · {% endif %}
+                <a href="/applications/{{ a.id }}/job-description.txt" target="_blank" rel="noopener">Description</a>
+              </td>
+              <td>
+                {% if a.resume_pdf %}<a href="/applications/{{ a.id }}/{{ a.resume_pdf }}" target="_blank" rel="noopener">PDF</a>{% endif %}
+                {% if a.resume_tex %}{% if a.resume_pdf %} · {% endif %}<a href="/applications/{{ a.id }}/{{ a.resume_tex }}" download>.tex</a>{% endif %}
+                {% if not a.resume_pdf and not a.resume_tex %}<span class="muted">—</span>{% endif %}
+              </td>
+              <td>
+                {% if a.cover %}<a href="/applications/{{ a.id }}/{{ a.cover }}" download>Download</a>{% else %}<span class="muted">—</span>{% endif %}
+              </td>
+            </tr>
+          {% else %}
+            <tr class="empty-row">
+              <td colspan="6">Nothing saved yet. After you generate, fill in "Applied? Save it" under the results.</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
   </main>
 </body>
 </html>
