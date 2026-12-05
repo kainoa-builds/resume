@@ -9,14 +9,22 @@ import yaml
 
 from app.config import Settings
 from app.llm import LLMResult, complete
-from app.store import load_profile, profile_to_markdown
+from app.store import load_profile, master_summary, profile_summary, profile_to_markdown
 from app.mock_fill import build_mock_cover_letter, build_mock_resume
 from app.render import fill_template
 
 HONESTY = """
 HONESTY RULE (non-negotiable):
-- Use ONLY facts present in the experience bank, personal background, and the
-  person's saved profile notes.
+- You get exactly three sources: the job description, the master resume
+  (experience bank), and the person's profile. Every fact about the person must
+  come from the master resume or the profile. The job description only tells
+  you what to emphasize; never present its requirements as the person's
+  experience.
+- Use nothing else: no outside or general knowledge about the person, the
+  employer, the industry, products, or news. Don't add facts about the hiring
+  company that the job description doesn't state.
+- If you are given a personal background note, use it only for voice, tone and
+  framing. It adds no facts.
 - You may select, reorder, lightly rephrase, and emphasize — never invent.
 - Do NOT fabricate employers, job titles, dates, metrics, tools, certifications,
   team sizes, revenue, awards, or degrees.
@@ -28,6 +36,8 @@ HONESTY RULE (non-negotiable):
   - Never use send_after_ga claims as if products are already GA.
 - If the job asks for something not supported by the sources, omit it or note
   adjacent real experience honestly. Never pad with plausible fiction.
+- Do not turn a job-description keyword into a skill or tool the person has
+  unless the master resume or profile shows it.
 """.strip()
 
 
@@ -41,8 +51,14 @@ def load_sources(settings: Settings) -> dict[str, str]:
     # an uploaded resume for someone else shows their own name and school.
     if isinstance(data, dict):
         template = fill_template(template, data)
-    profile = profile_to_markdown(load_profile(settings))
-    return {"bank": bank, "background": background, "template": template, "profile": profile}
+    profile = load_profile(settings)
+    return {
+        "bank": bank,
+        "background": background,
+        "template": template,
+        "profile": profile_to_markdown(profile),
+        "summary": {"master": master_summary(bank), "profile": profile_summary(profile)},
+    }
 
 
 def _profile_block(sources: dict[str, str]) -> str:
@@ -57,8 +73,8 @@ def _profile_block(sources: dict[str, str]) -> str:
 
 
 SELECT = """
-Pick the experiences, projects, and skills from ALL sources (experience bank,
-background, profile notes) that best fit this job, and lead with the strongest
+Pick the experiences, projects, and skills from the master resume and the
+whole profile (every role, project and note) that best fit this job, and lead with the strongest
 matches. Leave out what does not help for this role.
 """.strip()
 
@@ -127,7 +143,7 @@ Return ONLY Markdown (no LaTeX, no code fences). Aim for ~250–400 words."""
 ## Experience bank (facts only; respect flags)
 {sources["bank"]}
 
-## Personal background (voice & context)
+## Personal background (voice and tone only; not a source of facts)
 {sources["background"]}
 {_profile_block(sources)}"""
     return await complete(settings, system, user)
