@@ -166,3 +166,15 @@ def list_applications(settings: Settings) -> list[dict[str, Any]]:
         meta["job_description"] = jd_path.read_text(encoding="utf-8") if jd_path.exists() else ""
         apps.append(meta)
     return apps
+
+
+def delete_application(settings: Settings, app_id: str) -> bool:
+    """Remove a saved application's folder. Returns False if it doesn't exist."""
+    if not valid_app_id(app_id):
+        raise ValueError("Invalid application id")
+    root = settings.applications_dir.resolve()
+    folder = (root / app_id).resolve()
+    if folder.parent != root or not folder.is_dir():
+        return False
+    shutil.rmtree(folder)
+    return True

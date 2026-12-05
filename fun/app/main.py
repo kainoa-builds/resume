@@ -11,6 +11,7 @@ from app.config import settings
 from app.llm import LLMError
 from app.pdf import PDFError, compile_resume_pdf
 from app.store import (
+    delete_application,
     list_applications,
     load_profile,
     save_application,
@@ -111,6 +112,16 @@ async def api_save_application(
         output_files=names,
     )
     return JSONResponse({"ok": True, "application": meta})
+
+
+@app.delete("/api/applications/{app_id}")
+async def api_delete_application(app_id: str) -> JSONResponse:
+    """Delete a saved application and the copies of files saved with it."""
+    if not valid_app_id(app_id):
+        raise HTTPException(status_code=400, detail="Invalid application id")
+    if not delete_application(settings, app_id):
+        raise HTTPException(status_code=404, detail="Application not found")
+    return JSONResponse({"ok": True})
 
 
 @app.get("/applications/{app_id}/{filename}")

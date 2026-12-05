@@ -931,3 +931,69 @@ pre {
     margin-left: 0;
   }
 }
+
+/* Applications: title + search on one row, delete column */
+.page-head-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1rem;
+}
+
+.search {
+  position: relative;
+  flex: 0 1 340px;
+  min-width: 220px;
+}
+
+.search::before {
+  content: "";
+  position: absolute;
+  left: 0.8rem;
+  top: 50%;
+  width: 0.7rem;
+  height: 0.7rem;
+  border: 2px solid var(--ink-faint);
+  border-radius: 50%;
+  transform: translateY(-60%);
+  pointer-events: none;
+}
+
+.search::after {
+  content: "";
+  position: absolute;
+  left: 1.45rem;
+  top: 50%;
+  width: 0.35rem;
+  height: 2px;
+  background: var(--ink-faint);
+  transform: translateY(0.3rem) rotate(45deg);
+  pointer-events: none;
+}
+
+.search input {
+  padding-left: 2.2rem;
+  border-radius: 999px;
+  background: var(--surface);
+}
+
+.app-table tr[hidden] {
+  display: none;
+}
+
+.app-table .row-actions {
+  text-align: right;
+  white-space: nowrap;
+  padding-top: 0.6rem;
+}
+
+.table-wrap + .status {
+  margin-top: 0.85rem;
+}
+
+@media (max-width: 620px) {
+  .search {
+    flex-basis: 100%;
+  }
+}

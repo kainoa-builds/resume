@@ -9,8 +9,14 @@
 <body>
   {% set active = "applications" %}{% include "_topbar.html" %}
   <main class="page">
-    <header class="page-head">
+    <header class="page-head page-head-row">
       <h1 class="title">Applications</h1>
+      {% if apps %}
+        <div class="search">
+          <input id="app-search" type="search" placeholder="Search company, title, or job description"
+            aria-label="Search applications" autocomplete="off" />
+        </div>
+      {% endif %}
     </header>
 
     <div class="table-wrap">
@@ -23,11 +29,13 @@
             <th>Job link</th>
             <th>Resume used</th>
             <th>Cover letter</th>
+            <th><span class="visually-hidden">Actions</span></th>
           </tr>
         </thead>
-        <tbody>
+        <tbody id="app-rows">
           {% for a in apps %}
-            <tr>
+            <tr class="app-item" data-id="{{ a.id }}"
+              data-search="{{ [a.company, a.role, a.url, a.applied_on, a.job_description] | join(' ') | lower }}">
               <td class="muted">{{ a.applied_on }}</td>
               <td class="strong">{{ a.company or "—" }}</td>
               <td>{{ a.role or "—" }}</td>
@@ -43,15 +51,75 @@
               <td>
                 {% if a.cover %}<a href="/applications/{{ a.id }}/{{ a.cover }}" download>Download</a>{% else %}<span class="muted">—</span>{% endif %}
               </td>
-            </tr>
-          {% else %}
-            <tr class="empty-row">
-              <td colspan="6">Nothing saved yet. After you generate, fill in "Applied? Save it" under the results.</td>
+              <td class="row-actions">
+                <button type="button" class="link-btn delete-app"
+                  aria-label="Delete {{ a.company or 'application' }} {{ a.role }}">Delete</button>
+              </td>
             </tr>
           {% endfor %}
+          <tr class="empty-row" id="empty-row"{% if apps %} hidden{% endif %}>
+            <td colspan="7">Nothing saved yet. After you generate, fill in "Applied? Save it" under the results.</td>
+          </tr>
+          <tr class="empty-row" id="no-match-row" hidden>
+            <td colspan="7">No applications match your search.</td>
+          </tr>
         </tbody>
       </table>
     </div>
+    <p class="status" id="status" role="status" aria-live="polite"></p>
   </main>
+
+  <script>
+    const search = document.getElementById("app-search");
+    const statusEl = document.getElementById("status");
+    const emptyRow = document.getElementById("empty-row");
+    const noMatchRow = document.getElementById("no-match-row");
+    const items = () => [...document.querySelectorAll(".app-item")];
+
+    function applyFilter() {
+      const terms = (search?.value || "").toLowerCase().split(/\s+/).filter(Boolean);
+      let shown = 0;
+      for (const row of items()) {
+        const hay = row.dataset.search || "";
+        const match = terms.every((t) => hay.includes(t));
+        row.hidden = !match;
+        if (match) shown++;
+      }
+      const total = items().length;
+      emptyRow.hidden = total > 0;
+      noMatchRow.hidden = total === 0 || shown > 0;
+    }
+
+    search?.addEventListener("input", applyFilter);
+    search?.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") {
+        search.value = "";
+        applyFilter();
+      }
+    });
+
+    document.getElementById("app-rows").addEventListener("click", async (e) => {
+      const btn = e.target.closest(".delete-app");
+      if (!btn) return;
+      const row = btn.closest(".app-item");
+      const name = [row.children[1].textContent, row.children[2].textContent]
+        .map((s) => s.trim()).filter((s) => s && s !== "—").join(" · ") || "this application";
+      if (!confirm(`Delete ${name}? This removes its saved resume, cover letter and job description.`)) return;
+      btn.disabled = true;
+      try {
+        const res = await fetch(`/api/applications/${encodeURIComponent(row.dataset.id)}`, { method: "DELETE" });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.detail || res.statusText || "Delete failed");
+        row.remove();
+        applyFilter();
+        statusEl.textContent = `Deleted ${name}.`;
+        statusEl.className = "status ok";
+      } catch (err) {
+        btn.disabled = false;
+        statusEl.textContent = err.message || String(err);
+        statusEl.className = "status err";
+      }
+    });
+  </script>
 </body>
 </html>
