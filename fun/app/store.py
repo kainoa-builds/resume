@@ -258,3 +258,54 @@ def save_master(settings: Settings, text: str) -> dict[str, Any]:
     path.write_text(text, encoding="utf-8")
     cloud.in_background(settings, cloud.push_text, "master_resume")
     return load_master(settings)
+
+
+# ---------------------------------------------------------------- download names
+
+_KIND_LABEL = {"resume": "Resume", "cover": "Cover-Letter"}
+
+
+def _name_part(text: str, limit: int = 40) -> str:
+    """Letters/digits joined by hyphens, keeping capitals: 'Acme, Inc.' -> 'Acme-Inc'."""
+    import unicodedata
+
+    plain = unicodedata.normalize("NFKD", text or "").encode("ascii", "ignore").decode()
+    words = re.findall(r"[A-Za-z0-9]+", plain)
+    return "-".join(words)[:limit].strip("-")
+
+
+def person_name(settings: Settings) -> str:
+    """The name at the top of the master resume (profile: name: ...)."""
+    import yaml
+
+    try:
+        data = yaml.safe_load(settings.experience_bank_path.read_text(encoding="utf-8")) or {}
+    except (OSError, yaml.YAMLError):
+        return ""
+    person = data.get("profile") if isinstance(data, dict) else None
+    return _clean_str(person.get("name")) if isinstance(person, dict) else ""
+
+
+def file_name_base(settings: Settings) -> str:
+    """Your name as it starts download names: 'Christopher Aqui' -> 'Christopher-Aqui'."""
+    return _name_part(person_name(settings))
+
+
+def download_name(settings: Settings, kind: str, ext: str, company: str = "") -> str:
+    """Readable file name for downloads, e.g. Christopher-Aqui-Resume-Acme.pdf.
+
+    Recruiters see this name, so the person's name goes first. The company is
+    added when known so different versions are easy to tell apart.
+    """
+    parts = [file_name_base(settings), _KIND_LABEL.get(kind, "Resume"), _name_part(company)]
+    stem = "-".join(p for p in parts if p)
+    return f"{stem}{ext}"
+
+
+def download_name_for(settings: Settings, filename: str, company: str = "") -> str:
+    """Pick the readable name for a generated file (resume-*.pdf/.tex, cover-letter-*.md)."""
+    ext = Path(filename).suffix
+    kind = "cover" if filename.startswith("cover-letter-") else "resume"
+    if kind == "resume" and not filename.startswith("resume-"):
+        return filename
+    return download_name(settings, kind, ext, company)
