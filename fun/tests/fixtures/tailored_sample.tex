@@ -1,0 +1,144 @@
+%-------------------------
+% Resume in Latex
+% Author : Christopher Kainoa Aqui
+% Based off of: https://github.com/sb2nov/resume
+% License : MIT
+% Template for Tailor: layout only. Heading, Education, Skills and Projects are
+% filled from the master resume; Experience is chosen per job.
+% Preserve preamble, packages, and custom commands. Do not invent a new layout.
+%------------------------
+
+\documentclass[letterpaper,11pt]{article}
+
+\usepackage{latexsym}
+\usepackage[empty]{fullpage}
+\usepackage{titlesec}
+\usepackage{marvosym}
+\usepackage[usenames,dvipsnames]{color}
+\usepackage{verbatim}
+\usepackage{enumitem}
+\usepackage[hidelinks]{hyperref}
+\usepackage{fancyhdr}
+\usepackage[english]{babel}
+\usepackage{tabularx}
+\input{glyphtounicode}
+
+
+% Adjust margins
+\addtolength{\oddsidemargin}{-0.5in}
+\addtolength{\evensidemargin}{-0.5in}
+\addtolength{\textwidth}{1in}
+\addtolength{\topmargin}{-.5in}
+\addtolength{\textheight}{1.0in}
+
+\urlstyle{same}
+\raggedbottom
+\raggedright
+\setlength{\tabcolsep}{0in}
+
+% Sections formatting
+\titleformat{\section}{
+  \vspace{-4pt}\scshape\raggedright\large
+}{}{0em}{}[\color{black}\titlerule \vspace{-5pt}]
+
+% Ensure ATS readability
+\pdfgentounicode=1
+
+% Custom commands
+\newcommand{\resumeItem}[1]{\item\small{{#1 \vspace{-2pt}}}}
+\newcommand{\resumeSubheading}[4]{
+  \vspace{-2pt}\item
+    \begin{tabular*}{0.97\textwidth}[t]{l@{\extracolsep{\fill}}r}
+      \textbf{#1} & #2 \\
+      \textit{\small#3} & \textit{\small #4} \\
+    \end{tabular*}\vspace{-7pt}
+}
+\newcommand{\resumeProjectHeading}[2]{
+    \item
+    \begin{tabular*}{0.97\textwidth}{l@{\extracolsep{\fill}}r}
+      \small#1 & #2 \\
+    \end{tabular*}\vspace{-7pt}
+}
+\newcommand{\resumeSubItem}[1]{\resumeItem{#1}\vspace{-4pt}}
+\renewcommand\labelitemii{$\vcenter{\hbox{\tiny$\bullet$}}$}
+\newcommand{\resumeSubHeadingListStart}{\begin{itemize}[leftmargin=0.15in, label={}]}
+\newcommand{\resumeSubHeadingListEnd}{\end{itemize}}
+\newcommand{\resumeItemListStart}{\begin{itemize}}
+\newcommand{\resumeItemListEnd}{\end{itemize}\vspace{-5pt}}
+
+%-------------------------------------------
+%%%%%%  RESUME STARTS HERE  %%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+\begin{document}
+
+%----------HEADING----------
+% Filled from the master resume (name, email, links). Keep this marker.
+\begin{center}
+    \textbf{\Huge \scshape Christopher Aqui} \\ \vspace{1pt}
+    \small \href{mailto:kaqui.official@gmail.com}{\underline{kaqui.official@gmail.com}} $|$
+    \href{https://linkedin.com/in/christopher-aqui}{\underline{linkedin.com/in/christopher-aqui}} $|$
+    \href{https://www.kainoaaqui.com}{\underline{kainoaaqui.com}}
+\end{center}
+
+%-----------EXPERIENCE-----------
+% Fill from experience bank. Prefer public_safe / conservative variants when
+% a bullet has flags: check, todo, pre_launch, send_after_ga.
+\section{Experience}
+  \resumeSubHeadingListStart
+
+
+  \resumeSubheading
+  {IBM}{Austin, TX}
+  {Product Manager, B2B Integration Platform}{Mar 2026 -- Present}
+  \resumeItemListStart
+    \resumeItem{Serve as product voice to 200+ enterprise clients and IBM sellers; lead Customer Advisory Council outreach to 50+ customers on agentic AI adoption, turning customer feedback into 2027 product strategy.}
+    \resumeItem{Own \textbf{product strategy and roadmap} for Sterling Secure Proxy and Sterling External Authentication Server, enterprise B2B integration products in IBM's \$500M+ Sterling Data Exchange portfolio; brief senior leadership quarterly on revenue and renewals.}
+    \resumeItem{Shipped 2 enterprise releases in 6 months (SSP 6.2.2, B2Bi Suite 2.1.1), with Control Center Monitor 6.4.3 and a net-new AI agent product launching Q4 2026; coordinated an emergency security fix across 3 release branches.}
+    \resumeItem{Turned 50+ \textbf{customer feature requests} from 10+ enterprise B2B accounts into a prioritized roadmap, cutting a 16-item backlog to the 7 highest-impact features committed for the next release, each sized and scheduled with engineering.}
+    \resumeItem{Built the business case for a net-new AI agent product, defining packaging, cross-product compatibility, and risk strategy and aligning Legal, Finance, Marketing, and Engineering.}
+  \resumeItemListEnd
+
+\resumeSubheading
+  {Tesla}{Palo Alto, CA}
+  {Intern, Fall 2025}{Fall 2025}
+  \resumeItemListStart
+    \resumeItem{Identified a manual review bottleneck slowing documentation for vehicle software teams and, beyond assigned scope, scoped and built a six-stage data pipeline still in production, reducing manual review time.}
+    \resumeItem{Drove alignment between vehicle software engineers and documentation teams to standardize system architecture documentation across teams.}
+    \resumeItem{Ran technical reviews with engineering stakeholders to validate accuracy of over-the-air update and debugging workflows for internal users.}
+  \resumeItemListEnd
+
+\resumeSubheading
+  {Amazon Web Services}{Seattle, WA}
+  {Intern, SageMaker JumpStart, Summer 2025}{Summer 2025}
+  \resumeItemListStart
+    \resumeItem{Took a developer-facing ML evaluation framework for SageMaker JumpStart from design to launch, partnering with scientists, engineers, PMs, and technical writers; now published in the AWS Developer Guide.}
+    \resumeItem{Designed a modular evaluation system for supervised and unsupervised models, giving developers one consistent way to compare accuracy and latency across models before choosing one to deploy.}
+    \resumeItem{Improved model selection speed for developers by 35\% through automated evaluation reports.}
+  \resumeItemListEnd
+
+\resumeSubHeadingListEnd
+
+%-----------PROJECTS-----------
+% Filled from the master resume when it lists projects. Keep this marker.
+
+
+%-----------EDUCATION-----------
+% Filled from the master resume. Keep this marker.
+\section{Education}
+  \resumeSubHeadingListStart
+    \resumeSubheading
+      {Seattle Pacific University}{Seattle, WA}
+      {Bachelor of Science in Computer Science}{Dec 2025}
+  \resumeSubHeadingListEnd
+
+%-----------SKILLS-----------
+\section{Skills}
+ \begin{itemize}[leftmargin=0.15in, label={}]
+    \small{\item{
+     \textbf{Product}{: Roadmapping, B2B integration, Customer advisory, SQL}
+    }}
+ \end{itemize}
+
+
+%-------------------------------------------
+\end{document}

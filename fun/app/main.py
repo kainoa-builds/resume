@@ -10,6 +10,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
 from app import cloud
+from app.changes import compare as compare_changes
 from app import master as masters
 from app import matches
 from app.config import settings
@@ -105,6 +106,20 @@ async def api_ai_test() -> JSONResponse:
             "result": result.meta(),
         }
     )
+
+
+def _changes(resume_tex: str | None, sources: dict | None = None) -> dict | None:
+    """What the tailored resume changed vs. the master (no AI). Never breaks a request."""
+    if not resume_tex:
+        return None
+    try:
+        import yaml
+
+        sources = sources or load_sources(settings)
+        bank = yaml.safe_load(sources["bank"]) or {}
+        return compare_changes(bank, resume_tex, sources.get("profile", ""), sources.get("template", ""))
+    except Exception:  # noqa: BLE001 — the box is a nice-to-have
+        return None
 
 
 def _asset_version() -> int:
@@ -487,6 +502,7 @@ async def api_generate(
             "cover_letter": cover_md,
             "pdf_error": pdf_error,
             "made_by": made_by,
+            "changes": _changes(resume_tex, sources),
             "file_name_base": file_name_base(settings),
             "sources_used": {
                 "job_words": len(jd.split()),
@@ -527,6 +543,7 @@ async def api_recompile(
             "ok": True,
             "paths": {"resume": rel, "resume_pdf": pdf_rel},
             "resume": text,
+            "changes": _changes(text),
         }
     )
 
