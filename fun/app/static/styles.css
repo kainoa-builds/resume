@@ -522,6 +522,18 @@ a.src-chip:hover {
   color: var(--ink-soft);
 }
 
+.file-names {
+  margin: 0 0 0.75rem;
+  font-size: 0.85rem;
+  color: var(--ink-soft);
+}
+
+.file-names strong {
+  color: var(--ink);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
 .made-by {
   margin: 0.15rem 0 0;
   font-size: 0.78rem;

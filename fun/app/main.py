@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 from contextlib import asynccontextmanager
 from pathlib import Path
 
@@ -18,6 +19,8 @@ from app.pagefill import add_page_fill
 from app.pdf import PDFError, compile_resume_pdf
 from app.store import (
     delete_application,
+    download_name_for,
+    file_name_base,
     list_applications,
     MasterError,
     load_master,
@@ -296,9 +299,13 @@ async def application_file(app_id: str, filename: str) -> FileResponse:
     if not path.is_file():
         raise HTTPException(status_code=404, detail="File not found")
     inline = safe.endswith(".pdf") or safe.endswith(".txt")
+    try:
+        company = json.loads((path.parent / "application.json").read_text(encoding="utf-8")).get("company", "")
+    except (OSError, ValueError):
+        company = ""
     return FileResponse(
         path,
-        filename=safe,
+        filename=download_name_for(settings, safe, company) if safe != "job-description.txt" else safe,
         content_disposition_type="inline" if inline else "attachment",
     )
 
@@ -480,6 +487,7 @@ async def api_generate(
             "cover_letter": cover_md,
             "pdf_error": pdf_error,
             "made_by": made_by,
+            "file_name_base": file_name_base(settings),
             "sources_used": {
                 "job_words": len(jd.split()),
                 **sources["summary"],
@@ -524,7 +532,7 @@ async def api_recompile(
 
 
 @app.get("/download/{kind}/{filename}")
-async def download(kind: str, filename: str) -> FileResponse:
+async def download(kind: str, filename: str, company: str = "") -> FileResponse:
     if kind not in {"resume", "cover", "pdf"}:
         raise HTTPException(status_code=404, detail="Unknown kind")
     path = _safe_output_file(filename)
@@ -537,11 +545,11 @@ async def download(kind: str, filename: str) -> FileResponse:
         media = "application/pdf"
     else:
         media = "application/octet-stream"
-    return FileResponse(path, media_type=media, filename=safe)
+    return FileResponse(path, media_type=media, filename=download_name_for(settings, safe, company))
 
 
 @app.get("/view/pdf/{filename}")
-async def view_pdf(filename: str) -> FileResponse:
+async def view_pdf(filename: str, company: str = "") -> FileResponse:
     """Inline PDF for the embedded preview (not a forced download)."""
     path = _safe_output_file(filename)
     if not path.name.endswith(".pdf"):
@@ -549,6 +557,6 @@ async def view_pdf(filename: str) -> FileResponse:
     return FileResponse(
         path,
         media_type="application/pdf",
-        filename=path.name,
+        filename=download_name_for(settings, path.name, company),
         content_disposition_type="inline",
     )

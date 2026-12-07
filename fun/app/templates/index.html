@@ -104,7 +104,7 @@
 
     <p class="match-note" id="match-note" hidden></p>
 
-    <form id="tailor-form" class="compose card" novalidate>
+    <form id="tailor-form" class="compose card" novalidate autocomplete="off">
       <textarea
         id="job_description"
         name="job_description"
@@ -151,6 +151,7 @@
 
     <section class="results" id="results" hidden>
       <p class="sources-used" id="sources-used" hidden></p>
+      <p class="file-names" id="file-names" hidden></p>
       <div class="result-panels">
         <article class="panel" id="resume-panel" hidden>
           <div class="panel-head">
@@ -159,9 +160,9 @@
               <p class="made-by" id="resume-made-by" hidden></p>
             </div>
             <div class="dl-group">
-              <a class="dl" id="resume-pdf-dl" href="#" download hidden>Download PDF</a>
-              <a class="dl" id="resume-pdf-open" href="#" target="_blank" rel="noopener" hidden>Open PDF</a>
-              <a class="dl" id="resume-dl" href="#" download>Download .tex</a>
+              <a class="dl file-link" id="resume-pdf-dl" href="#" download hidden>Download PDF</a>
+              <a class="dl file-link" id="resume-pdf-open" href="#" target="_blank" rel="noopener" hidden>Open PDF</a>
+              <a class="dl file-link" id="resume-dl" href="#" download>Download .tex</a>
             </div>
           </div>
 
@@ -193,7 +194,7 @@
               <h3>Cover letter</h3>
               <p class="made-by" id="cover-made-by" hidden></p>
             </div>
-            <a class="dl" id="cover-dl" href="#" download>Download</a>
+            <a class="dl file-link" id="cover-dl" href="#" download>Download</a>
           </div>
           <textarea id="cover-out" class="cover-editor" rows="20" aria-label="Cover letter"></textarea>
           <div class="tex-actions">
@@ -203,10 +204,10 @@
         </article>
       </div>
 
-      <form class="apply-form" id="apply-form" novalidate>
+      <form class="apply-form" id="apply-form" novalidate autocomplete="off">
         <h3>Applied? Save it</h3>
         <div class="apply-grid">
-          <input id="apply-company" placeholder="Company" aria-label="Company" />
+          <input id="apply-company" placeholder="Company (also used in file names)" aria-label="Company" />
           <input id="apply-role" placeholder="Role" aria-label="Role" />
           <input id="apply-url" placeholder="Job link" aria-label="Job link" type="url" />
         </div>
@@ -777,8 +778,8 @@
         pdfA.hidden = false;
         openA.hidden = false;
         pdfA.href = `/download/pdf/${pdfName}`;
-        pdfA.download = pdfName;
         openA.href = `/view/pdf/${pdfName}`;
+        updateFileNames();
         pdfView.hidden = false;
         renderPdfPreview(pdfName);
       } else {
@@ -836,10 +837,52 @@
       }
     });
 
+    // ---- Readable download names, e.g. Christopher-Aqui-Resume-Acme.pdf.
+    // The server picks the name (your name from the master resume + the
+    // company); here we just pass along the company from "Applied? Save it".
+    let fileNameBase = "";
+    const nameWords = (t) => (t || "").normalize("NFKD").replace(/[^\x00-\x7f]/g, "").match(/[A-Za-z0-9]+/g) || [];
+    function updateFileNames() {
+      const company = document.getElementById("apply-company").value.trim();
+      for (const a of document.querySelectorAll("#results .file-link")) {
+        const href = a.getAttribute("href");
+        if (!href || href === "#") continue;
+        const url = new URL(href, location.origin);
+        if (company) url.searchParams.set("company", company);
+        else url.searchParams.delete("company");
+        a.setAttribute("href", url.pathname + url.search);
+      }
+      const note = document.getElementById("file-names");
+      const kind = !document.getElementById("resume-panel").hidden ? "Resume" : "Cover-Letter";
+      const companyPart = nameWords(company).join("-").slice(0, 40).replace(/-+$/, "");
+      const stem = [fileNameBase, kind, companyPart].filter(Boolean).join("-");
+      const ext = kind === "Resume" ? (currentPdfName ? ".pdf" : ".tex") : ".md";
+      note.replaceChildren(
+        "Files download as ",
+        Object.assign(document.createElement("strong"), { textContent: stem + ext }),
+        companyPart ? "." : ". Add the company below to put it in the name.",
+      );
+      note.hidden = false;
+    }
+    document.getElementById("apply-company").addEventListener("input", updateFileNames);
+
     const applyForm = document.getElementById("apply-form");
     const applyBtn = document.getElementById("apply-btn");
     const applyStatus = document.getElementById("apply-status");
     let lastJobDescription = "";
+
+    // Just saved an application? Say so on the fresh page.
+    {
+      const saved = sessionStorage.getItem("tailor-saved");
+      if (saved) {
+        sessionStorage.removeItem("tailor-saved");
+        statusEl.replaceChildren(
+          `Saved ${saved}. Ready for the next job. `,
+          Object.assign(document.createElement("a"), { href: "/applications", textContent: "See applications" }),
+        );
+        statusEl.className = "status ok";
+      }
+    }
 
     // Opened from the Matches page (/?match=<id>): fill in the job for you.
     let matchInfo = null;
@@ -892,8 +935,12 @@
         const res = await fetch("/api/applications", { method: "POST", body });
         const data = await res.json().catch(() => ({}));
         if (!res.ok) throw new Error(data.detail || res.statusText || "Save failed");
-        applyStatus.innerHTML = 'Saved. <a href="/applications">See applications</a>';
-        applyStatus.className = "meta ok-meta";
+        // Start fresh for the next job: reload a clean page (plain "/" if this
+        // came from a match) and show a short note that the save worked.
+        const label = [data.application.role, data.application.company].filter(Boolean).join(" at ");
+        sessionStorage.setItem("tailor-saved", label || "your application");
+        location.replace("/");
+        return;
       } catch (err) {
         applyStatus.textContent = err.message || String(err);
         applyStatus.className = "meta err-meta";
@@ -986,7 +1033,6 @@
           currentTexName = (data.paths.resume || "").split("/").pop();
           const a = document.getElementById("resume-dl");
           a.href = `/download/resume/${currentTexName}`;
-          a.download = currentTexName;
 
           const pdfNote = document.getElementById("pdf-note");
           resumeToggle.hidden = false;
@@ -1026,7 +1072,6 @@
           const name = (data.paths.cover_letter || "").split("/").pop();
           currentCoverName = name;
           coverDl.href = `/download/cover/${name}`;
-          coverDl.download = name;
         } else {
           coverPanel.hidden = true;
           currentCoverName = null;
@@ -1036,6 +1081,8 @@
         applyForm.reset();
         fillApplyFromMatch();
         applyStatus.textContent = "";
+        fileNameBase = data.file_name_base || "";
+        updateFileNames();
 
         const first = madeBy.resume || madeBy.cover_letter;
         statusEl.textContent = first && first.provider === "mock"
