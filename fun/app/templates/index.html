@@ -8,7 +8,7 @@
 </head>
 <body>
   {% set active = "tailor" %}{% include "_topbar.html" %}
-  <main class="page">
+  <main class="page tailor-page">
     <h1 class="visually-hidden">Tailor</h1>
 
     <details class="role-card master-card" id="master-card">
@@ -148,6 +148,24 @@
       <p class="meta ai-hint{% if ai.state != 'ready' or ai.provider != 'anthropic' %} is-shown{% endif %}" id="ai-hint" role="status" aria-live="polite">{% if ai.state != "ready" or ai.provider != "anthropic" %}{{ ai.hint }}{% endif %}</p>
     </form>
     <p class="status" id="status" role="status" aria-live="polite"></p>
+
+    <aside class="changes card" id="changes" data-state="empty" aria-labelledby="changes-title">
+      <div class="changes-head">
+        <h2 class="changes-title" id="changes-title">What changed</h2>
+        <span class="changes-sub">vs. master resume</span>
+      </div>
+      <p class="changes-empty" id="changes-empty">After you generate, this shows what was kept, reworded and left out of your master resume.</p>
+      <div class="changes-body" id="changes-body" hidden>
+        <dl class="chg-stats" id="chg-stats"></dl>
+        <ul class="chg-checks" id="chg-checks" hidden></ul>
+        <ul class="chg-lines" id="chg-lines"></ul>
+        <details class="chg-details" id="chg-details" hidden>
+          <summary>See each bullet</summary>
+          <ol class="chg-bullets" id="chg-bullets"></ol>
+        </details>
+        <p class="changes-note" id="changes-note" hidden></p>
+      </div>
+    </aside>
 
     <section class="results" id="results" hidden>
       <p class="sources-used" id="sources-used" hidden></p>
@@ -969,6 +987,7 @@
         const pdfName = (data.paths.resume_pdf || "").split("/").pop();
         setPdfPreview(pdfName);
         showResumeMode("pdf");
+        if (data.changes) renderChanges(data.changes, "Updated after your edits.");
         recompileStatus.textContent = "PDF updated.";
         recompileStatus.className = "meta ok-meta";
         statusEl.textContent = "Recompiled.";
@@ -980,6 +999,134 @@
         recompileBtn.disabled = false;
       }
     });
+
+
+    // ---------- "What changed" box (computed on the server, no AI) ----------
+    const changesBox = document.getElementById("changes");
+    const SHORT = { "Amazon Web Services": "AWS", "National Science Foundation (NSF)": "NSF" };
+    function shortName(label) {
+      if (SHORT[label]) return SHORT[label];
+      const m = label.match(/\(([A-Z]{2,6})\)\s*$/);
+      return m ? m[1] : label;
+    }
+    function listText(items, max = 4) {
+      const shown = items.slice(0, max).join(", ");
+      return items.length > max ? `${shown} +${items.length - max} more` : shown;
+    }
+    function chgLine(list, label, text, cls) {
+      const li = el("li", cls || "");
+      if (label) li.append(el("span", "chg-label", label));
+      if (typeof text === "string") li.append(el("span", "chg-text", text));
+      else if (text) li.append(text);
+      list.append(li);
+      return li;
+    }
+    function renderChanges(c, note, hadResume) {
+      const body = document.getElementById("changes-body");
+      const empty = document.getElementById("changes-empty");
+      if (!c) {
+        changesBox.dataset.state = "empty";
+        body.hidden = true;
+        empty.hidden = false;
+        empty.textContent = hadResume
+          ? "Couldn't compare this resume with your master."
+          : "Only a cover letter was made, so there's no resume to compare.";
+        return;
+      }
+      changesBox.dataset.state = "ready";
+      empty.hidden = true;
+      body.hidden = false;
+      const t = c.totals;
+
+      const stats = document.getElementById("chg-stats");
+      stats.replaceChildren();
+      for (const [key, label] of [["kept", "Kept"], ["reworded", "Reworded"], ["dropped", "Left out"], ["new", "New"]]) {
+        const box = el("div", `chg-stat is-${key}${t[key] ? "" : " is-zero"}`);
+        box.append(el("dd", "", String(t[key])), el("dt", "", label));
+        stats.append(box);
+      }
+
+      // Things worth a second look before sending.
+      const checks = document.getElementById("chg-checks");
+      checks.replaceChildren();
+      const unknown = c.bullets.filter((b) => b.kind === "new" && b.source !== "profile").length;
+      if (unknown) chgLine(checks, "", `${plural(unknown, "bullet")} not found in your master or profile`);
+      if (c.numbers_to_check.length) chgLine(checks, "", `Numbers not in your sources: ${listText(c.numbers_to_check)}`);
+      if (c.skills && c.skills.unsupported && c.skills.unsupported.length) {
+        chgLine(checks, "", `Skills not in your sources: ${listText(c.skills.unsupported)}`);
+      }
+      for (const g of c.groups) {
+        if (g.title) chgLine(checks, "", `${shortName(g.label)} title changed to “${g.title.after}”`);
+        if (g.status === "added") chgLine(checks, "", `New ${g.kind}: ${g.label}`);
+      }
+      checks.hidden = !checks.children.length;
+
+      // One line per role / project, in resume order.
+      const lines = document.getElementById("chg-lines");
+      lines.replaceChildren();
+      for (const g of c.groups) {
+        if (g.status === "added") continue;
+        if (g.status === "dropped") {
+          chgLine(lines, shortName(g.label), "left out", "is-dropped").title = g.label;
+          continue;
+        }
+        const used = g.kept + g.reworded;
+        const bits = [used === g.of && !g.new ? `all ${g.of}` : `${used} of ${g.of}`];
+        if (g.reworded) bits.push(`${g.reworded} reworded`);
+        if (g.new) bits.push(`${g.new} new`);
+        if (g.reordered) bits.push("reordered");
+        chgLine(lines, shortName(g.label), bits.join(" · ")).title = g.label;
+      }
+      if (c.roles_reordered) chgLine(lines, "Order", "roles moved around");
+      if (c.skills && (c.skills.added.length || c.skills.removed.length)) {
+        const parts = [];
+        if (c.skills.added.length) parts.push(`+ ${listText(c.skills.added, 3)}`);
+        if (c.skills.removed.length) parts.push(`− ${listText(c.skills.removed, 3)}`);
+        chgLine(lines, "Skills", parts.join("  "));
+      }
+      if (c.sections) {
+        const parts = [];
+        if (c.sections.added.length) parts.push(`added ${c.sections.added.join(", ")}`);
+        if (c.sections.removed.length) parts.push(`removed ${c.sections.removed.join(", ")}`);
+        chgLine(lines, "Sections", parts.join(" · "));
+      }
+      if (c.bold.length) chgLine(lines, "Bolded", listText(c.bold, 3));
+      if (!t.reworded && !t.dropped && !t.new && !c.roles_reordered && !c.sections && !c.bold.length) {
+        chgLine(lines, "", "Same as your master resume.");
+      }
+
+      // Every bullet that changed, with the wording difference.
+      const details = document.getElementById("chg-details");
+      const ol = document.getElementById("chg-bullets");
+      ol.replaceChildren();
+      const TAGS = { reworded: "Reworded", dropped: "Left out", new: "New" };
+      for (const b of c.bullets) {
+        if (b.kind === "kept") continue;
+        const li = el("li", `chg-bullet is-${b.kind}`);
+        const head = el("div", "chg-bullet-head");
+        let tag = TAGS[b.kind];
+        if (b.kind === "new") tag = b.source === "profile" ? "From profile" : "Not in master";
+        head.append(el("span", `chg-tag is-${b.kind}${b.kind === "new" && b.source !== "profile" ? " is-warn" : ""}`, tag), el("span", "chg-group", shortName(b.group)));
+        li.append(head);
+        const p = el("p", "chg-words");
+        if (b.diff) {
+          for (const [op, words] of b.diff) {
+            if (p.childNodes.length) p.append(" ");
+            p.append(op === "=" ? words : el(op === "+" ? "ins" : "del", "", words));
+          }
+        } else {
+          p.textContent = b.after || b.before;
+        }
+        li.append(p);
+        ol.append(li);
+      }
+      details.hidden = !ol.children.length;
+      details.open = false;
+
+      const noteEl = document.getElementById("changes-note");
+      noteEl.textContent = note || "";
+      noteEl.hidden = !note;
+    }
 
     form.addEventListener("submit", async (e) => {
       e.preventDefault();
@@ -1000,6 +1147,7 @@
       }, 1000);
       submitBtn.disabled = true;
       results.hidden = true;
+      changesBox.classList.add("is-stale");
       recompileStatus.textContent = "";
 
       const body = new FormData();
@@ -1077,6 +1225,7 @@
           currentCoverName = null;
         }
 
+        renderChanges(data.changes, "", Boolean(data.resume));
         lastJobDescription = body.get("job_description");
         applyForm.reset();
         fillApplyFromMatch();
@@ -1098,6 +1247,7 @@
       } finally {
         clearInterval(timer);
         submitBtn.disabled = false;
+        changesBox.classList.remove("is-stale");
       }
     });
   </script>
